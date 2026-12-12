@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stadium designer</title>
-<meta name="claude:search" content="A 3D soccer stadium builder that works like a small Blender: start from a small club ground, a mid-size stadium or a large bowl and grow it with tiers, corner infills, cantilever or translucent roofs, a ring roof or a retractable roof, floodlights and scoreboards. Select, move, rotate and scale parts with gizmos, edit them in a properties panel and watch the capacity update live. Dark editor interface around a scale pitch built to FIFA dimensions.">
+<meta name="claude:search" content="A 3D soccer stadium builder that works like a small Blender: start from a small club ground, a mid-size stadium or a large bowl and grow it with tiers, corner infills, cantilever or translucent roofs, a ring roof or a retractable roof, glowing cushion facades or concrete ribs, presets modelled on famous grounds in Munich, Leverkusen and Paris, floodlights and scoreboards. Select, move, rotate and scale parts with gizmos, edit them in a properties panel and watch the capacity update live. Dark editor interface around a scale pitch built to FIFA dimensions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -119,6 +119,10 @@ details.tier>div{padding:4px 10px 6px}
   <button data-tpl="small">Small club ground<small>About 9,000 · four single-tier stands, one terrace</small></button>
   <button data-tpl="medium">Medium stadium<small>About 33,000 · two-tier sides, roofed ends</small></button>
   <button data-tpl="large">Large bowl<small>About 75,000 · three tiers, closed corners, a standing wall</small></button>
+  <hr><small style="padding:4px 10px;color:var(--mute)">Famous stadiums, approximate models</small>
+  <button data-tpl="allianz">Munich arena<small>Allianz Arena reference · 3 tiers, glowing cushion skin, about 75,000</small></button>
+  <button data-tpl="bayarena">Leverkusen arena<small>BayArena reference · steep tiers, oval ring roof, about 30,000</small></button>
+  <button data-tpl="parc">Paris oval<small>Parc des Princes reference · two tiers under 50 concrete ribs, about 48,000</small></button>
   <hr><button data-tpl="empty">Empty pitch<small>Start from just the pitch</small></button>
  </div></details>
  <details class="menu" id="mAdd"><summary>Add <kbd class="wide">⇧A</kbd></summary><div class="dd">
@@ -137,6 +141,8 @@ details.tier>div{padding:4px 10px 6px}
   <button data-exp="roofall">Roof every stand</button>
   <button data-exp="trans">Translucent roofs on every stand<small>Polycarbonate panels that let light through</small></button>
   <button data-exp="ring">Ring roof over the whole bowl<small>One continuous roof with an opening over the pitch</small></button>
+  <button data-exp="etfe">Glowing cushion facade<small>Inflated panels around the bowl that light up at night</small></button>
+  <button data-exp="ribs">Concrete rib structure<small>Fins around the bowl that cantilever over the roof</small></button>
   <button data-exp="retract">Retractable roof<small>Ring roof plus sliding panels that close over the pitch</small></button>
   <button data-exp="rowsall">Add 4 rows to every top tier</button>
   <button data-exp="lights">Add floodlight masts</button>
@@ -215,6 +221,7 @@ const DEF={
  scoreboard:{name:'Scoreboard',pos:{x:0,y:10,z:0},rot:0,w:14,h:7,legs:true,text:'HOME 0 - 0 AWAY'},
  block:{name:'Building',pos:{x:0,y:0,z:0},rot:0,w:24,d:12,h:8,color:'#9a8f82'}
 };
+const FAC=()=>({style:'none',color:'#e0313c',glow:1,count:50,reach:22,gap:3});
 const BOWL=()=>({style:'none',translucent:false,color:'#e4e8ec',clear:6,opening:4,open:0});
 const make=(type,props={})=>Object.assign(clone(DEF[type]),{id:uid(),type},clone(props));
 const SIDE={N:p=>[0,-geo(p).zs,180,geo(p).ls],S:p=>[0,geo(p).zs,0,geo(p).ls],E:p=>[geo(p).xe,0,90,geo(p).le],W:p=>[-geo(p).xe,0,-90,geo(p).le]};
@@ -241,6 +248,20 @@ const TPL={
   stand('South end','W',p,[T(36,31)],c),
   flood(80,-60,50),flood(-80,-60,50),flood(80,60,50),flood(-80,60,50),
   board(62,12,46,12,6),board(-62,12,-46,12,6)]};},
+allianz(){const p=pitchDef(7,8),c={seatColor:'#8d939a',accentColor:'#c8ccd1',roofClear:4,roofOverhang:3,facade:false};const t=[T(24,26,0,0,1.5),T(24,31,5,-4),T(23,35,5,-5)];
+  return{name:'Munich arena',pitch:p,bowlRoof:{...BOWL(),style:'ring',translucent:true,color:'#f2f4f6',clear:5,opening:-2},facade:{...FAC(),style:'etfe',color:'#e0313c',glow:1,gap:4},objects:[
+  stand('North stand','N',p,clone(t),c),stand('South stand','S',p,clone(t),c),stand('West end','W',p,clone(t),c),stand('East end','E',p,clone(t),c),
+  corner('NE',p,clone(t),c),corner('NW',p,clone(t),c),corner('SW',p,clone(t),c),corner('SE',p,clone(t),c)]};},
+ bayarena(){const p=pitchDef(5,6),c={seatColor:'#c8102e',accentColor:'#1a1a1a',roofClear:4,facade:true,facadeColor:'#6d747c'};const low=T(25,32,0,0,1.2),up=T(13,35,3,-2);
+  return{name:'Leverkusen arena',pitch:p,bowlRoof:{...BOWL(),style:'ring',translucent:false,color:'#eef0f2',clear:4,opening:6},facade:FAC(),objects:[
+  stand('West stand','N',p,[clone(low),clone(up)],{...c,pattern:'tiers'}),stand('East stand','S',p,[clone(low),clone(up)],c),stand('North stand','E',p,[clone(low),clone(up)],c),
+  stand('South stand (boxes)','W',p,[T(22,30,0,0,1.2)],c),
+  corner('NE',p,[clone(low),clone(up)],c),corner('SE',p,[clone(low),clone(up)],c),corner('NW',p,[T(22,30,0,0,1.2)],c),corner('SW',p,[T(22,30,0,0,1.2)],c),
+  make('block',{name:'Hospitality boxes',pos:{x:-(p.length/2+p.runoffEnd+19.5),y:0,z:0},rot:0,w:4,d:60,h:9,color:'#3b4148'})]};},
+ parc(){const p=pitchDef(6,8),c={seatColor:'#1d3f8f',accentColor:'#c8102e',roofClear:4,facade:false};const t=[T(26,27,0,0,1.5),T(22,34,4,-3)];
+  return{name:'Paris oval',pitch:p,bowlRoof:{...BOWL(),style:'ring',translucent:false,color:'#d9d6cf',clear:3,opening:5},facade:{...FAC(),style:'ribs',color:'#c9c4ba',count:50,reach:20,gap:2},objects:[
+  stand('Tribune Paris','N',p,clone(t),{...c,pattern:'tiers'}),stand('Tribune Borelli','S',p,clone(t),{...c,pattern:'tiers'}),stand('Tribune Auteuil','E',p,clone(t),c),stand('Tribune Boulogne','W',p,clone(t),c),
+  corner('NE',p,clone(t),c),corner('NW',p,clone(t),c),corner('SW',p,clone(t),c),corner('SE',p,clone(t),c)]};},
  large(){const p=pitchDef(7,8),c={seatColor:'#b3122e',accentColor:'#e9e9e9',roofOverhang:4,roofClear:6};const side=[T(28,27,0,0,1.5),T(24,32,4,-4),T(22,35,4,-4)];const cor=[T(28,27,0,0,1.5),T(24,32,4,-4)];return{name:'Grand Arena',pitch:p,objects:[
   stand('Main stand','N',p,clone(side),{...c,pattern:'tiers'}),
   stand('East stand','S',p,clone(side),c),
@@ -251,7 +272,7 @@ const TPL={
 };
 function normalize(d){
  if(!d||typeof d!=='object'||!Array.isArray(d.objects)) throw new Error('Not a stadium design');
- const out={name:String(d.name||'Imported stadium').slice(0,60),pitch:Object.assign(pitchDef(6,7.5),d.pitch||{}),bowlRoof:Object.assign(BOWL(),d.bowlRoof||{}),objects:[]};
+ const out={name:String(d.name||'Imported stadium').slice(0,60),pitch:Object.assign(pitchDef(6,7.5),d.pitch||{}),bowlRoof:Object.assign(BOWL(),d.bowlRoof||{}),facade:Object.assign(FAC(),d.facade||{}),objects:[]};
  for(const o of d.objects){ if(!DEF[o.type]) continue; const n=Object.assign(clone(DEF[o.type]),o,{type:o.type,id:typeof o.id==='string'?o.id:uid()}); n.pos=Object.assign({x:0,y:0,z:0},o.pos||{}); if(n.tiers) n.tiers=n.tiers.map(t=>Object.assign(T(16,28),t)); out.objects.push(n);}
  return out;
 }
@@ -428,7 +449,7 @@ let bowlG=null,roofAnim=null;
 function rr(hx,hz,r,pa){r=Math.max(.5,Math.min(r,hx-.5,hz-.5));pa.moveTo(-hx+r,-hz);pa.lineTo(hx-r,-hz);pa.absarc(hx-r,-hz+r,r,-Math.PI/2,0,false);pa.lineTo(hx,hz-r);pa.absarc(hx-r,hz-r,r,0,Math.PI/2,false);pa.lineTo(-hx+r,hz);pa.absarc(-hx+r,hz-r,r,Math.PI/2,Math.PI,false);pa.lineTo(-hx,-hz+r);pa.absarc(-hx+r,-hz+r,r,Math.PI,1.5*Math.PI,false);return pa;}
 function rebuildBowl(){
  if(bowlG){scene.remove(bowlG);dispose(bowlG);bowlG=null;}
- if(!bowlOn())return;
+ if(!bowlOn()){rebuildSkin(null);return;}
  const R=design.bowlRoof,p=design.pitch,gp=geo(p),b=new THREE.Box3();
  design.objects.forEach(o=>{if((o.type==='stand'||o.type==='corner')&&!o.hidden&&groups[o.id])b.expandByObject(groups[o.id]);});
  if(b.isEmpty())b.set(new THREE.Vector3(-gp.xe-25,0,-gp.zs-25),new THREE.Vector3(gp.xe+25,18,gp.zs+25));
@@ -452,7 +473,40 @@ function rebuildBowl(){
  }
  if(state.night)for(const [x,z] of[[ix*.6,-iz],[-ix*.6,-iz],[ix*.6,iz],[-ix*.6,iz]]){const s=spot();s.position.set(x,h,z);g.add(s);}
  g.traverse(n=>{if(n.isMesh){n.castShadow=!n.userData.noCast;n.receiveShadow=true;n.userData.roof=1;}});
- g.visible=state.roofs;scene.add(g);bowlG=g;placePanels();
+ g.visible=state.roofs;scene.add(g);bowlG=g;placePanels();rebuildSkin(h,ix,iz);
+}
+let skinG=null;
+const skinOn=()=>!!design.facade&&design.facade.style!=='none';
+const etfeTex=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#f4f4f4';x.fillRect(0,0,w,h);x.strokeStyle='#8a8f96';x.lineWidth=5;x.beginPath();x.moveTo(w/2,0);x.lineTo(w,h/2);x.lineTo(w/2,h);x.lineTo(0,h/2);x.closePath();x.stroke();const gr=x.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);gr.addColorStop(0,'#ffffff');gr.addColorStop(1,'#ffffff00');x.fillStyle=gr;x.fill();});
+etfeTex.wrapS=etfeTex.wrapT=THREE.RepeatWrapping;
+function rebuildSkin(roofH,ix,iz){
+ if(skinG){scene.remove(skinG);dispose(skinG);skinG=null;}
+ if(!skinOn())return;
+ const F=design.facade,p=design.pitch,gp=geo(p),b=new THREE.Box3();
+ design.objects.forEach(o=>{if((o.type==='stand'||o.type==='corner')&&!o.hidden&&groups[o.id])b.expandByObject(groups[o.id]);});
+ if(b.isEmpty())b.set(new THREE.Vector3(-gp.xe-25,0,-gp.zs-25),new THREE.Vector3(gp.xe+25,18,gp.zs+25));
+ const hx=Math.max(-b.min.x,b.max.x,gp.xe+10)+F.gap,hz=Math.max(-b.min.z,b.max.z,gp.zs+10)+F.gap,H=roofH?roofH+1.4:b.max.y+3;
+ const hasC=design.objects.some(o=>o.type==='corner'&&!o.hidden),rad=hasC?Math.min(hx,hz)*.55:10;
+ const g=new THREE.Group();
+ if(F.style==='etfe'){
+  const N=180,Mr=12,pts=rr(hx,hz,rad,new THREE.Path()).getSpacedPoints(N),per=2*(hx+hz)*1.9;
+  const pos=[],uv=[],idx=[];
+  for(let j=0;j<=Mr;j++){const t=j/Mr,sc=1+.07*Math.sin(Math.PI*Math.min(1,t*1.05))-(t>.85?(t-.85)*.5:0),y=t*(H+2);
+   for(let i=0;i<=N;i++){const v=pts[i%N];pos.push(v.x*sc,y,-v.y*sc);uv.push(i/N*per/6,y/6);}}
+  for(let j=0;j<Mr;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,c=a+N+1;idx.push(a,c,a+1,a+1,c,c+1);}
+  const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));ge.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));ge.setIndex(idx);ge.computeVertexNormals();
+  const m=new THREE.MeshStandardMaterial({map:etfeTex,emissive:F.color,emissiveMap:etfeTex,emissiveIntensity:(state.night?2.2:.25)*F.glow,roughness:.35,side:THREE.DoubleSide,color:'#eef1f4'});
+  const sk=new THREE.Mesh(ge,m);g.add(sk);
+ } else if(F.style==='ribs'){
+  const n=Math.max(8,Math.round(F.count)),pts=rr(hx,hz,rad,new THREE.Path()).getSpacedPoints(n),C=F.reach;
+  const sh=new THREE.Shape([[1.5,0],[4.5,0],[2,H+3.5],[-C,H+4],[-C,H+2.6],[-1,H+1.2],[0,H*.55]].map(q=>new THREE.Vector2(q[0],q[1])));
+  const rg=new THREE.ExtrudeGeometry(sh,{depth:1.3,bevelEnabled:false});rg.translate(0,0,-.65);
+  const rm=new THREE.MeshStandardMaterial({color:F.color,roughness:.9});
+  for(let i=0;i<n;i++){const v=pts[i],nx=v.x/(hx*hx),nz=-v.y/(hz*hz),l=Math.hypot(nx,nz);const r=new THREE.Mesh(rg,rm);r.position.set(v.x,0,-v.y);r.rotation.y=Math.atan2(-nz/l,nx/l);g.add(r);}
+  rg.userData.shared=false;
+ }
+ g.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;n.userData.roof=1;}});
+ g.visible=state.roofs;scene.add(g);skinG=g;
 }
 function placePanels(){if(!bowlG)return;const ix=bowlG.userData.ix,o=design.bowlRoof.open;bowlG.userData.panels.forEach(pn=>pn.position.x=pn.userData.side*(ix/2+o*ix));}
 function retract(){const R=design.bowlRoof;if(R.style!=='retractable'){toast('Add a retractable roof first (Expand menu)');return;}roofAnim=R.open>.5?0:1;toast(roofAnim?'Opening the roof':'Closing the roof');}
@@ -478,7 +532,7 @@ function rebuild(o){
 }
 function rebuildAll(){for(const id in groups){objRoot.remove(groups[id]);dispose(groups[id]);}groups={};design.objects.forEach(rebuild);rebuildBowl();}
 function loadDesign(d,keepSel){
- design=d;design.bowlRoof=Object.assign(BOWL(),d.bowlRoof||{});roofAnim=null;buildPitch();rebuildAll();
+ design=d;design.bowlRoof=Object.assign(BOWL(),d.bowlRoof||{});design.facade=Object.assign(FAC(),d.facade||{});roofAnim=null;buildPitch();rebuildAll();
  select(keepSel&&(keepSel==='pitch'||design.objects.some(o=>o.id===keepSel))?keepSel:null);
  $('#dname').value=design.name;updateStats();
 }
@@ -491,8 +545,8 @@ function undo(){if(hi>0){hi--;loadDesign(JSON.parse(hist[hi]),sel);afterHist();}
 function redo(){if(hi<hist.length-1){hi++;loadDesign(JSON.parse(hist[hi]),sel);afterHist();}}
 function afterHist(){$('#bUndo').disabled=hi<=0;$('#bRedo').disabled=hi>=hist.length-1;try{localStorage.setItem('sd.current',hist[hi]);}catch(e){}}
 
-const getObj=id=>id==='pitch'?design.pitch:id==='roof'?design.bowlRoof:design.objects.find(o=>o.id===id);
-const special=id=>id==='pitch'||id==='roof';
+const getObj=id=>id==='pitch'?design.pitch:id==='roof'?design.bowlRoof:id==='skin'?design.facade:design.objects.find(o=>o.id===id);
+const special=id=>id==='pitch'||id==='roof'||id==='skin';
 function select(id){
  sel=id;const g=id&&!special(id)?groups[id]:null;
  if(g){tc.attach(g);selBox.setFromObject(g);selBox.visible=true;}else{tc.detach();selBox.visible=false;}
@@ -538,7 +592,7 @@ function updateStats(){
  let tot=0,stand=0;for(const o of design.objects){const c=capOf(o);tot+=c;if(o.standing)stand+=c;}
  const b=new THREE.Box3();objRoot.children.forEach(g=>{if(g.visible)b.expandByObject(g);});
  const p=design.pitch;if(b.isEmpty())b.set(new THREE.Vector3(-p.length/2,0,-p.width/2),new THREE.Vector3(p.length/2,0,p.width/2));
- if(bowlG)b.expandByObject(bowlG);
+ if(bowlG)b.expandByObject(bowlG);if(skinG)b.expandByObject(skinG);
  const sz=b.getSize(new THREE.Vector3());
  $('#hCap').textContent=fmt(tot);$('#hCls').textContent=classOf(tot);
  $('#stats').innerHTML=`<div class="big">${fmt(tot)}</div><div class="cls">${classOf(tot)}</div>
@@ -548,11 +602,11 @@ function updateStats(){
 }
 
 /* ---------- outliner ---------- */
-const TY={roofobj:['RF','#dde2e6'],pitch:['PI','#7cc56f'],stand:['ST','#ff8a63'],corner:['CR','#ffb35c'],floodlight:['FL','#f5e663'],scoreboard:['SB','#4fb3e8'],block:['BL','#b8a891']};
+const TY={skinobj:['FA','#e98b8f'],roofobj:['RF','#dde2e6'],pitch:['PI','#7cc56f'],stand:['ST','#ff8a63'],corner:['CR','#ffb35c'],floodlight:['FL','#f5e663'],scoreboard:['SB','#4fb3e8'],block:['BL','#b8a891']};
 const ICO={eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a10 10 0 0 0 5.4-1.6"/></svg>',del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'};
 function renderOutliner(){
- const items=[{id:'pitch',name:'Pitch',type:'pitch'},...(bowlOn()?[{id:'roof',name:design.bowlRoof.style==='retractable'?'Retractable roof':'Ring roof',type:'roofobj'}]:[]),...design.objects];
- $('#olist').innerHTML=items.map(o=>`<div class="oi${sel===o.id?' sel':''}${o.hidden?' hid':''}" data-id="${esc(o.id)}"><span class="ty" style="background:${TY[o.type][1]}">${TY[o.type][0]}</span><span class="nm">${esc(o.name)}</span>${o.type==='pitch'||o.type==='roofobj'?'':`<button class="ib" data-act="hide" title="${o.hidden?'Show':'Hide'} (H)" aria-label="${o.hidden?'Show':'Hide'}">${o.hidden?ICO.off:ICO.eye}</button><button class="ib" data-act="del" title="Delete (X)" aria-label="Delete">${ICO.del}</button>`}</div>`).join('');
+ const items=[{id:'pitch',name:'Pitch',type:'pitch'},...(bowlOn()?[{id:'roof',name:design.bowlRoof.style==='retractable'?'Retractable roof':'Ring roof',type:'roofobj'}]:[]),...(skinOn()?[{id:'skin',name:design.facade.style==='etfe'?'Cushion facade':'Concrete ribs',type:'skinobj'}]:[]),...design.objects];
+ $('#olist').innerHTML=items.map(o=>`<div class="oi${sel===o.id?' sel':''}${o.hidden?' hid':''}" data-id="${esc(o.id)}"><span class="ty" style="background:${TY[o.type][1]}">${TY[o.type][0]}</span><span class="nm">${esc(o.name)}</span>${o.type==='pitch'||o.type==='roofobj'||o.type==='skinobj'?'':`<button class="ib" data-act="hide" title="${o.hidden?'Show':'Hide'} (H)" aria-label="${o.hidden?'Show':'Hide'}">${o.hidden?ICO.off:ICO.eye}</button><button class="ib" data-act="del" title="Delete (X)" aria-label="Delete">${ICO.del}</button>`}</div>`).join('');
 }
 $('#olist').addEventListener('click',e=>{
  const row=e.target.closest('.oi');if(!row)return;const id=row.dataset.id,act=e.target.closest('[data-act]')?.dataset.act;
@@ -561,7 +615,7 @@ $('#olist').addEventListener('click',e=>{
 });
 $('#olist').addEventListener('dblclick',e=>{const row=e.target.closest('.oi');if(row){select(row.dataset.id);focusSel();}});
 function toggleHide(id){const o=getObj(id);if(!o||special(id))return;o.hidden=!o.hidden;groups[id].visible=!o.hidden;commit();renderOutliner();updateStats();}
-function del(id){if(id==='roof'){design.bowlRoof.style='none';select(null);rebuildAll();commit();updateStats();return;}if(!id||id==='pitch')return;const g=groups[id];if(g){if(sel===id)select(null);objRoot.remove(g);dispose(g);delete groups[id];}design.objects=design.objects.filter(o=>o.id!==id);commit();renderOutliner();renderProps();updateStats();}
+function del(id){if(id==='skin'){design.facade.style='none';select(null);rebuildAll();commit();updateStats();return;}if(id==='roof'){design.bowlRoof.style='none';select(null);rebuildAll();commit();updateStats();return;}if(!id||id==='pitch')return;const g=groups[id];if(g){if(sel===id)select(null);objRoot.remove(g);dispose(g);delete groups[id];}design.objects=design.objects.filter(o=>o.id!==id);commit();renderOutliner();renderProps();updateStats();}
 function dup(id){const o=getObj(id);if(!o||special(id))return;const n=clone(o);n.id=uid();n.side='';n.name=o.name+' copy';n.pos.x+=12;n.pos.z+=12;design.objects.push(n);rebuild(n);commit();select(n.id);updateStats();}
 
 /* ---------- properties ---------- */
@@ -571,6 +625,7 @@ const FIELDS={
  floodlight:[['height','Mast height (m)','num',10,90,1],['headW','Lamp head width (m)','num',3,20,.5]],
  scoreboard:[['w','Width (m)','num',4,40,.5],['h','Height (m)','num',2,20,.5],['legs','Support legs','chk'],['text','Screen text','txt']],
  block:[['w','Width (m)','num',2,200,.5],['d','Depth (m)','num',2,200,.5],['h','Height (m)','num',2,80,.5],['color','Colour','col']],
+ skin:[['style','Facade type','sel',['none','etfe','ribs']],['color','Colour (lit colour for cushions)','col'],['glow','Glow strength','num',0,3,.05],['gap','Gap outside the stands (m)','num',0,20,.5],['count','Number of ribs','num',8,120,1],['reach','Rib cantilever over the roof (m)','num',0,50,1]],
  roof:[['style','Roof type','sel',['none','ring','retractable']],['translucent','Translucent panels','chk'],['color','Roof colour','col'],['clear','Height above top row (m)','num',2,25,.5],['opening','Opening margin around pitch (m)','num',-25,40,1],['open','Retractable roof open','num',0,1,.01]],
  pitch:[['length','Pitch length (m)','num',90,120,.5],['width','Pitch width (m)','num',45,90,.5],['runoffSide','Run-off beside touchlines (m)','num',1,20,.5],['runoffEnd','Run-off behind goal lines (m)','num',1,20,.5],['grass','Grass colour','col'],['stripes','Mowing stripes','num',0,30,1]]
 };
@@ -588,15 +643,16 @@ function renderProps(){
   const tot=design.objects.reduce((s,x)=>s+capOf(x),0);
   el.innerHTML=`<div class="ptitle" style="margin-top:12px">${esc(design.name)}</div><p class="psub">${fmt(tot)} capacity · ${classOf(tot)}</p>
   <div class="acts"><button class="pri" data-act="grow">Grow stadium one step</button></div>
-  <h4>Start from a base</h4><div class="acts"><button data-tpl="small">Small</button><button data-tpl="medium">Medium</button><button data-tpl="large">Large</button></div>
+  <h4>Start from a base</h4><div class="acts"><button data-tpl="small">Small</button><button data-tpl="medium">Medium</button><button data-tpl="large">Large</button></div><h4>Famous stadiums</h4><div class="acts"><button data-tpl="allianz">Munich</button><button data-tpl="bayarena">Leverkusen</button><button data-tpl="parc">Paris</button></div>
   <h4>Stands</h4>${design.objects.filter(x=>capOf(x)>0).map(x=>`<div class="slot"><span>${esc(x.name)}</span><b>${fmt(capOf(x))}</b></div>`).join('')||'<p class="note">No stands yet. Use Add or Grow.</p>'}
   <h4>How to build</h4><p class="note">Click any stand to select it, then drag the gizmo or edit its numbers here. Add tiers to a stand to expand it upward, use Expand → Close the bowl to fill the corners, and Grow to step a small ground up to a big bowl.</p>`;
   return;
  }
- const type=sel==='pitch'?'pitch':sel==='roof'?'roof':o.type,parts=[];
- parts.push(`<div class="ptitle" style="margin-top:12px">${esc(type==='pitch'?'Pitch':type==='roof'?'Bowl roof':o.name)}</div><p class="psub">${{roof:'One roof over the whole bowl; it replaces the stand roofs while it is on',pitch:'Playing surface and run-off',stand:o.standing?'Standing terrace':'Seated stand',corner:'Corner infill',floodlight:'Floodlight mast',scoreboard:'Scoreboard',block:'Building block'}[type]}${capOf(o)?' · '+fmt(capOf(o))+(o.standing?' places':' seats'):''}</p>`);
+ const type=sel==='pitch'?'pitch':sel==='roof'?'roof':sel==='skin'?'skin':o.type,parts=[];
+ parts.push(`<div class="ptitle" style="margin-top:12px">${esc(type==='pitch'?'Pitch':type==='roof'?'Bowl roof':type==='skin'?'Outer facade':o.name)}</div><p class="psub">${{skin:'A skin or structure wrapped around the whole bowl',roof:'One roof over the whole bowl; it replaces the stand roofs while it is on',pitch:'Playing surface and run-off',stand:o.standing?'Standing terrace':'Seated stand',corner:'Corner infill',floodlight:'Floodlight mast',scoreboard:'Scoreboard',block:'Building block'}[type]}${capOf(o)?' · '+fmt(capOf(o))+(o.standing?' places':' seats'):''}</p>`);
+ if(type==='skin')parts.push(`<div class="acts"><button data-act="del">Remove facade</button></div>`);
  if(type==='roof')parts.push(`<div class="acts">${o.style==='retractable'?`<button class="pri" data-act="retract">${o.open>.5?'Close':'Open'} the roof</button>`:''}<button data-act="del">Remove bowl roof</button></div>`);
- if(type!=='pitch'&&type!=='roof'){
+ if(type!=='pitch'&&type!=='roof'&&type!=='skin'){
   parts.push(fld('name','Name','txt',0,0,0,o.name));
   const lift=type==='scoreboard'||type==='block';
   parts.push(`<div class="grid2"><label class="f"><span>X (m)</span><input type="number" step="0.5" data-k="pos.x" value="${o.pos.x}"></label><label class="f"><span>Z (m)</span><input type="number" step="0.5" data-k="pos.z" value="${o.pos.z}"></label>${lift?`<label class="f"><span>Elevation (m)</span><input type="number" step="0.5" min="0" data-k="pos.y" value="${o.pos.y}"></label>`:''}<label class="f"><span>Rotation (°)</span><input type="number" step="5" data-k="rot" value="${o.rot}"></label></div>`);
@@ -624,6 +680,7 @@ function onField(e,final){
  setPath(o,k,v);
  if(sel==='pitch')buildPitch();
  else if(sel==='roof'){if(k==='style'){rebuildAll();renderOutliner();}}
+ else if(sel==='skin'){if(k==='style')renderOutliner();}
  else if(k.startsWith('pos')||k==='rot'){const g=groups[sel];g.position.set(o.pos.x,o.pos.y||0,o.pos.z);g.rotation.set(0,(o.rot||0)*D2R,0);selBox.setFromObject(g);if(k==='pos.y'&&o.type==='scoreboard')rebuild(o);}
  else if(k==='name')renderOutliner();
  else rebuild(o);
@@ -699,6 +756,7 @@ function expand(k){
  if(k==='bowl')msg=`Bowl closed, ${closeBowl()} corner(s) added`;
  if(k==='roofall')msg=`Roofed ${roofAll()} section(s)`;
  if(k==='trans'){let n=0;design.objects.forEach(o=>{if(o.type==='stand'||o.type==='corner'){o.roof=true;o.roofStyle='translucent';n++;}});msg=`Translucent roofs on ${n} section(s)`;}
+ if(k==='etfe'||k==='ribs'){design.facade.style=k;if(k==='ribs'&&design.facade.color==='#e0313c')design.facade.color='#c9c4ba';rebuildAll();commit();updateStats();select('skin');toast(k==='etfe'?'Cushion facade added':'Rib structure added');return;}
  if(k==='ring'||k==='retract'){design.bowlRoof.style=k==='ring'?'ring':'retractable';if(k==='retract')design.bowlRoof.open=0;rebuildAll();commit();updateStats();select('roof');toast(k==='ring'?'Ring roof added':'Retractable roof added, press O to open it');return;}
  if(k==='rowsall'){design.objects.forEach(o=>{if(o.tiers)o.tiers.at(-1).rows=Math.min(120,o.tiers.at(-1).rows+4);});msg='Added 4 rows to every top tier';}
  if(k==='lights'){addLights();msg='Added 4 floodlight masts';}
@@ -713,7 +771,7 @@ function addObj(kind){
  else{const g=geo(p);o=kind==='floodlight'?flood(g.xe+25,-(g.zs+25),40):kind==='scoreboard'?board(g.xe-4,10,-(g.zs-4)):make('block',{pos:{x:0,y:0,z:-(g.zs+60)}});}
  design.objects.push(o);rebuild(o);commit();select(o.id);updateStats();toast('Added '+o.name.toLowerCase());
 }
-function newFrom(k){loadDesign(TPL[k]());commit();flyTo(...VIEWS.persp());toast('Started from '+({small:'the small club ground',medium:'the medium stadium',large:'the large bowl',empty:'an empty pitch'})[k]);}
+function newFrom(k){loadDesign(TPL[k]());commit();flyTo(...VIEWS.persp());toast('Started from '+({small:'the small club ground',medium:'the medium stadium',large:'the large bowl',empty:'an empty pitch',allianz:'the Munich arena',bayarena:'the Leverkusen arena',parc:'the Paris oval'})[k]);}
 
 /* ---------- camera ---------- */
 let tween=null;
@@ -738,7 +796,7 @@ function setNight(n){
  vp.style.background=n?'#0a0f1c':'#9cc6e6';rebuildAll();if(sel&&groups[sel])select(sel);
 }
 
-function toggleRoofs(){state.roofs=!state.roofs;$('#bRoofs').innerHTML=(state.roofs?'Hide roofs to see inside':'Show roofs')+' <kbd>T</kbd>';objRoot.traverse(n=>{if(n.userData.roof)n.visible=state.roofs;});if(bowlG)bowlG.visible=state.roofs;toast(state.roofs?'Roofs shown':'Roofs hidden');}
+function toggleRoofs(){state.roofs=!state.roofs;$('#bRoofs').innerHTML=(state.roofs?'Hide roofs to see inside':'Show roofs')+' <kbd>T</kbd>';objRoot.traverse(n=>{if(n.userData.roof)n.visible=state.roofs;});if(bowlG)bowlG.visible=state.roofs;if(skinG)skinG.visible=state.roofs;toast(state.roofs?'Roofs shown':'Roofs hidden');}
 /* ---------- picking ---------- */
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null;
 renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button};gizmoUsed=false;});
@@ -814,7 +872,7 @@ function fileAct(k){
 function importText(txt){try{loadDesign(normalize(JSON.parse(txt)));commit();closeModal();toast('Design loaded');flyTo(...VIEWS.persp());}catch(e){toast('That isn’t a valid design file');}}
 $('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importText(r.result);r.readAsText(f);e.target.value='';});
 function help(){modal(`<h2>Shortcuts</h2><table>
-${[['Left or middle drag','Orbit'],['Right or Shift drag','Pan'],['Wheel','Zoom'],['Click','Select (empty space deselects)'],['G / R / S','Move, rotate, scale gizmo'],['Shift+A','Add menu'],['Shift+D','Duplicate'],['X or Delete','Delete'],['H / Alt+H','Hide selected, unhide all'],['F','Focus selection'],['T','Hide or show roofs'],['O','Open or close a retractable roof'],['7 / 1 / 3 / 0','Top, broadcast, behind goal, perspective'],['Ctrl+Z / Ctrl+Shift+Z','Undo, redo'],['Ctrl+S','Save to this browser']].map(r=>`<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</table>
+${[['Left or middle drag','Orbit'],['Right or Shift drag','Pan'],['Wheel','Zoom'],['Click','Select (empty space deselects)'],['G / R / S','Move, rotate, scale gizmo'],['Shift+A','Add menu'],['Shift+D','Duplicate'],['X or Delete','Delete'],['H / Alt+H','Hide selected, unhide all'],['F','Focus selection'],['T','Hide or show roofs and facades'],['O','Open or close a retractable roof'],['7 / 1 / 3 / 0','Top, broadcast, behind goal, perspective'],['Ctrl+Z / Ctrl+Shift+Z','Undo, redo'],['Ctrl+S','Save to this browser']].map(r=>`<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</table>
 <h2 style="margin-top:16px">Real-world dimensions used</h2><p class="note">Pitch 105 × 68 m with goals 7.32 × 2.44 m, penalty area 16.5 × 40.32 m and centre circle 9.15 m, per the Laws of the Game. Seat rows 0.8 m deep and seats 0.5 m wide. Rakes run from about 25° in lower tiers to 35° in upper tiers, the usual upper limit for safety. Capacity counts one seat per 0.5 m of row, 1.8 places per seat-space on standing terraces, and takes off 6% for aisles and exits. Scaling a stand along its length changes its length; scaling its depth changes its rows.</p>
 <p class="note">Reference: <a href="https://publications.fifa.com/en/football-stadiums-guidelines/technical-guideline/stadium-guidelines/pitch-dimensions-and-surrounding-areas/">FIFA Stadium Guidelines: pitch and surrounding areas</a>, <a href="https://publications.fifa.com/en/football-stadiums-guidelines/technical-guideline/stadium-guidelines/seating-and-standing-areas/">seating and standing areas</a>.</p>
 <div class="mfoot"><button class="pri" data-close>Close</button></div>`);}
