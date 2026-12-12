@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stadium designer</title>
+<meta name="claude:search" content="A 3D soccer stadium builder that works like a small Blender: start from a small club ground, a mid-size stadium or a large bowl and grow it with tiers, corner infills, roofs, floodlights and scoreboards. Select, move, rotate and scale parts with gizmos, edit them in a properties panel and watch the capacity update live. Dark editor interface around a scale pitch built to FIFA dimensions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15171b;--panel:#1e2126;--panel2:#282c32;--line:#343940;--ink:#e7e9ec;--mute:#9aa2ab;--acc:#ff6a3d;--acc2:#4fb3e8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Barlow,system-ui,sans-serif;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button,.menu>summary{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;min-height:34px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;list-style:none}
+.menu>summary::-webkit-details-marker{display:none}
+button:hover,.menu>summary:hover{border-color:#525962}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--acc);border-color:var(--acc);color:#1b0c06;font-weight:600}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+kbd{font:600 12px/1 Barlow;background:#0006;border:1px solid var(--line);border-radius:4px;padding:2px 5px;color:var(--mute)}
+header{height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.brand{font:700 21px/1 'Barlow Condensed',sans-serif;margin-right:6px;white-space:nowrap}
+.brand b{color:var(--acc)}
+.sep{width:1px;height:26px;background:var(--line);margin:0 4px;flex:none}
+.grow{flex:1}
+.cap{text-align:right;line-height:1;white-space:nowrap}
+.cap b{font:700 24px 'Barlow Condensed',sans-serif;display:block}
+.cap span{font-size:13px;color:var(--mute)}
+.menu{position:relative}
+.dd{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:240px;display:grid;gap:2px;box-shadow:0 14px 40px #000a;margin-top:4px}
+.dd button{border:0;background:none;text-align:left;display:block;width:100%;white-space:normal;padding:7px 10px}
+.dd button:hover{background:var(--panel2)}
+.dd small{display:block;color:var(--mute);font-size:13px}
+.dd hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+main{position:absolute;top:52px;bottom:0;left:0;right:0;display:grid;grid-template-columns:232px minmax(0,1fr) 316px}
+aside{background:var(--panel);overflow-y:auto}
+#out{border-right:1px solid var(--line)}
+#props{border-left:1px solid var(--line)}
+aside h3{font:700 15px 'Barlow Condensed',sans-serif;letter-spacing:.03em;margin:0;padding:12px 12px 8px;color:var(--mute)}
+#dname{width:calc(100% - 24px);margin:0 12px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:16px}
+.oi{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;cursor:pointer;border-left:3px solid transparent}
+.oi:hover{background:var(--panel2)}
+.oi.sel{background:#ff6a3d22;border-left-color:var(--acc)}
+.oi.hid .nm{opacity:.45}
+.ty{font:600 12px 'Barlow Condensed';color:#1b1d21;border-radius:4px;padding:2px 5px;width:30px;text-align:center;flex:none}
+.nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{min-height:28px;padding:2px 6px;background:none;border-color:transparent;color:var(--mute)}
+.ib:hover{color:var(--ink)}
+.ib svg{width:16px;height:16px}
+#vp{position:relative;overflow:hidden;background:#9cc6e6}
+#vp canvas{display:block;touch-action:none}
+.stats{position:absolute;left:12px;top:12px;background:#15171bd9;border:1px solid var(--line);border-radius:10px;padding:10px 14px;pointer-events:none;backdrop-filter:blur(6px);max-width:260px}
+.stats .big{font:700 34px/1 'Barlow Condensed',sans-serif}
+.stats .cls{color:var(--acc);font-weight:600;margin:2px 0 6px}
+.stats .row{display:flex;justify-content:space-between;gap:16px;color:var(--mute)}
+.stats .row b{color:var(--ink);font-weight:500}
+.hint{position:absolute;right:12px;bottom:12px;left:12px;text-align:right;color:#0e1a26;font-size:13px;pointer-events:none;text-shadow:0 1px 0 #fff6}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#1b0c06;font-weight:600;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+#pbody{padding:0 12px 24px}
+.f{display:block;margin:0 0 10px}
+.f>span{display:block;color:var(--mute);font-size:13px;margin-bottom:3px}
+.nr{display:flex;gap:8px;align-items:center}
+.nr input[type=range]{flex:1;accent-color:var(--acc)}
+.nr input[type=number]{width:74px}
+.grid2 input{width:100%}
+input[type=number],input[type=text],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font-size:16px}
+input[type=text],select{width:100%}
+input[type=color]{width:100%;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:30px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+#pbody h4{font:700 15px 'Barlow Condensed',sans-serif;letter-spacing:.03em;color:var(--mute);margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.ptitle{font:700 22px 'Barlow Condensed',sans-serif;margin:4px 0 2px}
+.psub{color:var(--mute);margin:0 0 12px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.acts button{flex:1 1 auto}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1b0c06;font-weight:600}
+details.tier{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#0002}
+details.tier>summary{cursor:pointer;padding:8px 10px;display:flex;justify-content:space-between;gap:8px;list-style:none}
+details.tier>summary::-webkit-details-marker{display:none}
+details.tier>summary span{color:var(--mute)}
+details.tier>div{padding:4px 10px 6px}
+.note{color:var(--mute);font-size:13px;line-height:1.45}
+.note a{color:var(--acc2)}
+.ov{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.ov.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.modal h2{font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 10px}
+.modal textarea{width:100%;height:220px;font:13px/1.4 ui-monospace,monospace}
+.modal table{width:100%;border-collapse:collapse}
+.modal td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.slot{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.slot span{flex:1}
+.mob{display:none}
+@media(max-width:900px){
+ main{grid-template-columns:minmax(0,1fr)}
+ aside{position:absolute;top:0;bottom:0;width:min(330px,90vw);z-index:15;display:none;box-shadow:0 0 40px #000a}
+ #out{left:0}#props{right:0}
+ body.show-out #out,body.show-props #props{display:block}
+ .mob{display:inline-flex}.wide{display:none}
+ .hint{display:none}
+ .stats{max-width:200px;padding:8px 10px}.stats .big{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<header>
+ <div class="brand">Stadium <b>Designer</b></div>
+ <button class="mob" id="tOut">Objects</button>
+ <details class="menu" id="mNew"><summary>New</summary><div class="dd">
+  <button data-tpl="small">Small club ground<small>About 9,000 · four single-tier stands, one terrace</small></button>
+  <button data-tpl="medium">Medium stadium<small>About 33,000 · two-tier sides, roofed ends</small></button>
+  <button data-tpl="large">Large bowl<small>About 75,000 · three tiers, closed corners, a standing wall</small></button>
+  <hr><button data-tpl="empty">Empty pitch<small>Start from just the pitch</small></button>
+ </div></details>
+ <details class="menu" id="mAdd"><summary>Add <kbd class="wide">⇧A</kbd></summary><div class="dd">
+  <button data-add="stand">Seated stand</button>
+  <button data-add="terrace">Standing terrace</button>
+  <button data-add="corner">Corner infill</button>
+  <button data-add="floodlight">Floodlight mast</button>
+  <button data-add="scoreboard">Scoreboard</button>
+  <button data-add="block">Building block<small>Clubhouse, ticket office, car park deck</small></button>
+ </div></details>
+ <details class="menu" id="mExp"><summary>Expand</summary><div class="dd">
+  <button data-exp="grow"><b>Grow stadium one step</b><small>Missing stands, then roofs, tiers, corners, more tiers</small></button>
+  <hr>
+  <button data-exp="tierall">Add a tier to every stand</button>
+  <button data-exp="bowl">Close the bowl<small>Align the four stands and fill all corners</small></button>
+  <button data-exp="roofall">Roof every stand</button>
+  <button data-exp="rowsall">Add 4 rows to every top tier</button>
+  <button data-exp="lights">Add floodlight masts</button>
+  <button data-exp="boards">Add two scoreboards</button>
+ </div></details>
+ <span class="sep"></span>
+ <button id="bUndo" title="Undo (Ctrl+Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="wide">Undo</span></button>
+ <button id="bRedo" title="Redo (Ctrl+Shift+Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span class="wide">Redo</span></button>
+ <span class="sep"></span>
+ <button data-mode="translate" class="on" title="Move (G)">Move <kbd class="wide">G</kbd></button>
+ <button data-mode="rotate" title="Rotate (R)">Rotate <kbd class="wide">R</kbd></button>
+ <button data-mode="scale" title="Scale (S)">Scale <kbd class="wide">S</kbd></button>
+ <button id="bSnap" class="on" title="Snap to 1 m and 15°">Snap</button>
+ <span class="sep"></span>
+ <details class="menu" id="mView"><summary>View</summary><div class="dd">
+  <button data-view="persp">Perspective</button>
+  <button data-view="top">Top <kbd>7</kbd></button>
+  <button data-view="tv">Broadcast camera <kbd>1</kbd></button>
+  <button data-view="side">Behind the goal <kbd>3</kbd></button>
+  <button data-view="fan">From the seats</button>
+  <button data-view="focus">Focus selection <kbd>F</kbd></button>
+  <button id="bRoofs">Hide roofs to see inside <kbd>T</kbd></button>
+  <hr><button id="bNight">Night match lighting</button>
+ </div></details>
+ <details class="menu" id="mFile"><summary>File</summary><div class="dd">
+  <button data-file="save">Save to this browser <small>Ctrl+S</small></button>
+  <button data-file="open">Open saved design</button>
+  <hr>
+  <button data-file="export">Export JSON</button>
+  <button data-file="import">Import JSON</button>
+ </div></details>
+ <button id="bHelp" title="Shortcuts and dimensions">?</button>
+ <div class="grow"></div>
+ <div class="cap"><b id="hCap">0</b><span id="hCls">capacity</span></div>
+ <button class="mob" id="tProps">Properties</button>
+</header>
+<main>
+ <aside id="out">
+  <h3>Stadium name</h3>
+  <input id="dname" type="text" maxlength="60" aria-label="Stadium name">
+  <h3>Outliner</h3>
+  <div id="olist"></div>
+ </aside>
+ <div id="vp">
+  <div class="stats" id="stats"></div>
+  <div class="toast" id="toast"></div>
+  <div class="hint">Left-drag or middle-drag orbit · right-drag or Shift-drag pan · wheel zoom · click to select · <b>G R S</b> gizmo · <b>Shift+D</b> duplicate · <b>X</b> delete · <b>Ctrl+Z</b> undo</div>
+ </div>
+ <aside id="props"><div id="pbody"></div></aside>
+</main>
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {TransformControls} from 'three/addons/controls/TransformControls.js';
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const D2R=Math.PI/180;
+const uid=()=>'o'+Math.random().toString(36).slice(2,9);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const SEAT_W=0.5, STAND_F=1.8, AISLE=0.94; // seat width m, standing places per seat-place, share left after aisles/vomitories
+
+/* ---------- design model & templates ---------- */
+const T=(rows,rake,lift=0,setback=0,front=1.2,rowDepth=0.8)=>({rows,rake,rowDepth,lift,setback,front});
+const pitchDef=(rs,re)=>({length:105,width:68,runoffSide:rs,runoffEnd:re,grass:'#3e8a3a',stripes:14});
+const geo=p=>({zs:p.width/2+p.runoffSide,xe:p.length/2+p.runoffEnd,ls:p.length+2*p.runoffEnd,le:p.width+2*p.runoffSide});
+const DEF={
+ stand:{name:'Stand',side:'',pos:{x:0,y:0,z:0},rot:0,length:80,tiers:[T(16,28)],standing:false,seatColor:'#c62828',accentColor:'#f2f2f2',pattern:'solid',roof:true,roofOverhang:2,roofClear:5,roofColor:'#dde2e6',facade:true,facadeColor:'#7f8992'},
+ corner:{name:'Corner',side:'',pos:{x:0,y:0,z:0},rot:0,tiers:[T(16,28)],standing:false,seatColor:'#c62828',accentColor:'#f2f2f2',pattern:'solid',roof:true,roofClear:5,roofColor:'#dde2e6',facade:true,facadeColor:'#7f8992'},
+ floodlight:{name:'Floodlight',pos:{x:0,y:0,z:0},rot:0,height:40,headW:8},
+ scoreboard:{name:'Scoreboard',pos:{x:0,y:10,z:0},rot:0,w:14,h:7,legs:true,text:'HOME 0 - 0 AWAY'},
+ block:{name:'Building',pos:{x:0,y:0,z:0},rot:0,w:24,d:12,h:8,color:'#9a8f82'}
+};
+const make=(type,props={})=>Object.assign(clone(DEF[type]),{id:uid(),type},clone(props));
+const SIDE={N:p=>[0,-geo(p).zs,180,geo(p).ls],S:p=>[0,geo(p).zs,0,geo(p).ls],E:p=>[geo(p).xe,0,90,geo(p).le],W:p=>[-geo(p).xe,0,-90,geo(p).le]};
+const QUAD={NE:p=>[geo(p).xe,-geo(p).zs,90],NW:p=>[-geo(p).xe,-geo(p).zs,180],SW:p=>[-geo(p).xe,geo(p).zs,-90],SE:p=>[geo(p).xe,geo(p).zs,0]};
+function stand(name,side,p,tiers,extra={}){const [x,z,rot,length]=SIDE[side](p);return make('stand',Object.assign({name,side,pos:{x,y:0,z},rot,length,tiers},extra));}
+function corner(q,p,tiers,extra={}){const [x,z,rot]=QUAD[q](p);return make('corner',Object.assign({name:q+' corner',side:q,pos:{x,y:0,z},rot,tiers},extra));}
+const aim=(x,z)=>Math.round(Math.atan2(-x,-z)/D2R);
+const flood=(x,z,height=40)=>make('floodlight',{pos:{x,y:0,z},rot:aim(x,z),height});
+const board=(x,y,z,w=14,h=7,legs=true)=>make('scoreboard',{pos:{x,y,z},rot:aim(x,z),w,h,legs});
+
+const TPL={
+ empty(){return{name:'New ground',pitch:pitchDef(6,7.5),objects:[]};},
+ small(){const p=pitchDef(5,6),c={seatColor:'#2e7d4f',accentColor:'#f2f2f2'};return{name:'Riverside Park',pitch:p,objects:[
+  stand('Main stand','N',p,[T(18,28)],{...c,length:100}),
+  stand('Opposite stand','S',p,[T(12,26)],{...c,length:84,facade:false}),
+  stand('Home terrace','E',p,[T(14,30)],{...c,length:56,standing:true,seatColor:'#5b6670'}),
+  stand('Away end','W',p,[T(8,25)],{...c,length:46,roof:false,facade:false}),
+  flood(66,-48,32),flood(-66,-48,32),flood(66,48,32),flood(-66,48,32),
+  make('block',{name:'Clubhouse',pos:{x:-30,y:0,z:-66},w:26,d:11,h:7,color:'#a3937f'})]};},
+ medium(){const p=pitchDef(6,7.5),c={seatColor:'#1f5fbf',accentColor:'#f2f2f2',roofOverhang:3};return{name:'Eastgate Arena',pitch:p,objects:[
+  stand('Main stand','N',p,[T(25,28),T(20,33,5,-3)],{...c,pattern:'tiers'}),
+  stand('Family stand','S',p,[T(25,28),T(16,33,5,-3)],c),
+  stand('North end','E',p,[T(36,31)],{...c,pattern:'stripes'}),
+  stand('South end','W',p,[T(36,31)],c),
+  flood(80,-60,50),flood(-80,-60,50),flood(80,60,50),flood(-80,60,50),
+  board(62,12,46,12,6),board(-62,12,-46,12,6)]};},
+ large(){const p=pitchDef(7,8),c={seatColor:'#b3122e',accentColor:'#e9e9e9',roofOverhang:4,roofClear:6};const side=[T(28,27,0,0,1.5),T(24,32,4,-4),T(22,35,4,-4)];const cor=[T(28,27,0,0,1.5),T(24,32,4,-4)];return{name:'Grand Arena',pitch:p,objects:[
+  stand('Main stand','N',p,clone(side),{...c,pattern:'tiers'}),
+  stand('East stand','S',p,clone(side),c),
+  stand('The Wall','E',p,[T(60,33,0,0,1.5)],{...c,standing:true,seatColor:'#b3122e',pattern:'fade',accentColor:'#3a3a3a'}),
+  stand('Visitors end','W',p,[T(30,28,0,0,1.5),T(24,34,4,-4)],c),
+  corner('NE',p,clone(cor),c),corner('NW',p,clone(cor),c),corner('SW',p,clone(cor),c),corner('SE',p,clone(cor),c),
+  board(58,22,-39,14,7,false),board(-58,22,39,14,7,false)]};}
+};
+function normalize(d){
+ if(!d||typeof d!=='object'||!Array.isArray(d.objects)) throw new Error('Not a stadium design');
+ const out={name:String(d.name||'Imported stadium').slice(0,60),pitch:Object.assign(pitchDef(6,7.5),d.pitch||{}),objects:[]};
+ for(const o of d.objects){ if(!DEF[o.type]) continue; const n=Object.assign(clone(DEF[o.type]),o,{type:o.type,id:typeof o.id==='string'?o.id:uid()}); n.pos=Object.assign({x:0,y:0,z:0},o.pos||{}); if(n.tiers) n.tiers=n.tiers.map(t=>Object.assign(T(16,28),t)); out.objects.push(n);}
+ return out;
+}
+
+/* ---------- three.js scene ---------- */
+const vp=$('#vp');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+vp.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(45,1,0.5,4000);
+camera.position.set(170,120,190);
+const orbit=new OrbitControls(camera,renderer.domElement);
+orbit.enableDamping=true; orbit.maxPolarAngle=Math.PI/2-0.03; orbit.minDistance=5; orbit.maxDistance=1200;
+orbit.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};
+const hemi=new THREE.HemisphereLight('#d6ecff','#4d5a3c',1.3); scene.add(hemi);
+const sun=new THREE.DirectionalLight('#fff4e0',2.6); sun.position.set(140,220,90); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-210,right:210,top:210,bottom:-210,near:10,far:700}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.4;
+scene.add(sun);
+const TARGET=new THREE.Object3D(); scene.add(TARGET);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshStandardMaterial({color:'#5d7550',roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+const plaza=new THREE.Mesh(new THREE.CircleGeometry(230,64),new THREE.MeshStandardMaterial({color:'#aaa79f',roughness:1}));
+plaza.rotation.x=-Math.PI/2; plaza.position.y=0.01; plaza.receiveShadow=true; scene.add(plaza);
+const objRoot=new THREE.Group(); scene.add(objRoot);
+
+const shared=m=>(m.userData.shared=true,m);
+const M={
+ concrete:shared(new THREE.MeshStandardMaterial({color:'#bdb8ae',roughness:.95})),
+ concreteDS:shared(new THREE.MeshStandardMaterial({color:'#bdb8ae',roughness:.95,side:THREE.DoubleSide})),
+ dark:shared(new THREE.MeshStandardMaterial({color:'#30353b',roughness:.7})),
+ steel:shared(new THREE.MeshStandardMaterial({color:'#cfd4da',metalness:.5,roughness:.4})),
+ white:shared(new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.5})),
+ net:shared(new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false})),
+ fascia:shared(new THREE.MeshStandardMaterial({color:'#2b3036',emissive:'#fff6dd',emissiveIntensity:0})),
+ lamp:null
+};
+const BOX=new THREE.BoxGeometry(1,1,1); BOX.userData.shared=true;
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const seatTex=canvasTex(64,64,(x)=>{x.fillStyle='#3d3d3d';x.fillRect(0,0,64,64);x.fillStyle='#ffffff';x.fillRect(5,4,54,60);x.fillStyle='#cfcfcf';x.fillRect(5,40,54,24);});
+seatTex.wrapS=seatTex.wrapT=THREE.RepeatWrapping;
+const lampTex=canvasTex(128,64,(x)=>{x.fillStyle='#22262b';x.fillRect(0,0,128,64);x.fillStyle='#fffbea';for(let i=0;i<8;i++)for(let j=0;j<4;j++){x.beginPath();x.arc(8+i*16,8+j*16,6,0,7);x.fill();}});
+M.lamp=shared(new THREE.MeshStandardMaterial({map:lampTex,emissive:'#ffffff',emissiveMap:lampTex,emissiveIntensity:.2}));
+function seatMat(rep){const t=seatTex.clone();t.needsUpdate=true;t.repeat.set(rep,1);return new THREE.MeshStandardMaterial({map:t,roughness:.6});}
+function dispose(g){g.traverse(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();const ms=n.material?[].concat(n.material):[];ms.forEach(m=>{if(m.userData.shared)return;if(m.map)m.map.dispose();m.dispose();});});}
+const mesh=(g,m)=>new THREE.Mesh(g,m);
+
+/* tier profile: u = depth away from pitch, v = height */
+function profile(tiers){
+ const polys=[],rows=[];let pe=0,pt=0;
+ tiers.forEach((t,i)=>{
+  const d=Math.max(.6,+t.rowDepth||.8),r=d*Math.tan(Math.min(45,Math.max(5,+t.rake||28))*D2R),n=Math.max(2,Math.round(+t.rows||2));
+  const u0=i?Math.max(0,pe+(+t.setback||0)):0, v0=i?pt+Math.max(0,+t.lift||0):Math.max(.3,+t.front||1.2);
+  const uE=u0+n*d,vT=v0+n*r,pts=i?[[u0,v0-1.2],[u0,v0]]:[[0,0],[0,v0]];
+  for(let k=0;k<n;k++){pts.push([u0+k*d,v0+(k+1)*r],[u0+(k+1)*d,v0+(k+1)*r]);rows.push({u:u0+k*d,v:v0+(k+1)*r,d,tier:i,k,n});}
+  if(!i)pts.push([uE,0]);
+  else{const ub=uE-1.2,f=(ub-u0)/(uE-u0),vy=(v0-1.2)+f*((vT-1.5)-(v0-1.2));pts.push([uE,0],[ub,0],[ub,Math.max(0,vy)]);}
+  polys.push(pts);pe=uE;pt=vT;
+ });
+ return{polys,rows,depth:pe,top:pt};
+}
+function rowColor(o,r){
+ const a=new THREE.Color(o.seatColor),b=new THREE.Color(o.accentColor);
+ switch(o.pattern){case'stripes':return r.k%6===5?b:a;case'tiers':return r.tier%2?b:a;case'fade':return a.lerp(b,r.k/Math.max(1,r.n-1)*.85);default:return a;}
+}
+function spot(){const s=new THREE.SpotLight('#fff8e8',4,0,.55,.6,0);s.target=TARGET;return s;}
+const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpS=new THREE.Vector3(),tmpP=new THREE.Vector3(),Yax=new THREE.Vector3(0,1,0);
+
+function seatsInstanced(o,list,mat){
+ const im=new THREE.InstancedMesh(BOX,mat,Math.max(1,list.length));
+ list.forEach((s,i)=>{tmpQ.setFromAxisAngle(Yax,s.a||0);tmpS.set(s.len,s.h,s.dep);tmpP.set(s.x,s.y,s.z);tmpM.compose(tmpP,tmpQ,tmpS);im.setMatrixAt(i,tmpM);im.setColorAt(i,s.c);});
+ im.count=list.length; im.receiveShadow=true; im.userData.noCast=true; return im;
+}
+function seatSpec(o,r){return o.standing?{h:.08,dep:r.d*.92,y:r.v+.04,off:r.d*.5}:{h:.42,dep:r.d*.48,y:r.v+.21,off:r.d*.62};}
+
+function buildStand(o){
+ const g=new THREE.Group(),P=profile(o.tiers),L=Math.max(2,o.length);
+ for(const pts of P.polys){const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const ge=new THREE.ExtrudeGeometry(sh,{depth:L,bevelEnabled:false});ge.rotateY(-Math.PI/2);ge.translate(L/2,0,0);g.add(mesh(ge,M.concrete));}
+ const list=P.rows.map(r=>{const s=seatSpec(o,r);return{x:0,y:s.y,z:r.u+s.off,len:L*.998,h:s.h,dep:s.dep,c:rowColor(o,r)};});
+ g.add(seatsInstanced(o,list,o.standing?new THREE.MeshStandardMaterial({roughness:.85}):seatMat(L/SEAT_W)));
+ if(o.standing){const bars=P.rows.filter(r=>r.k%5===4).map(r=>({x:0,y:r.v+.55,z:r.u+r.d-.08,len:L*.998,h:.08,dep:.08,c:new THREE.Color('#ccd2d8')}));if(bars.length)g.add(seatsInstanced(o,bars,new THREE.MeshStandardMaterial({metalness:.5,roughness:.4})));}
+ const top=P.top, back=P.depth+1;
+ if(o.roof){
+  const h=top+o.roofClear,uF=-o.roofOverhang,D=back-uF;
+  const roof=mesh(new THREE.BoxGeometry(L,.5,D),new THREE.MeshStandardMaterial({color:o.roofColor,roughness:.5}));roof.position.set(0,h,uF+D/2);roof.userData.roof=1;g.add(roof);
+  const fas=mesh(new THREE.BoxGeometry(L,1.6,.8),M.fascia);fas.position.set(0,h-.5,uF);fas.userData.roof=1;g.add(fas);
+  const nc=Math.max(2,Math.ceil(L/14)+1);
+  for(let i=0;i<nc;i++){const x=(-L/2+i*L/(nc-1))*.985;const col=mesh(new THREE.BoxGeometry(.8,h,.8),M.steel);col.position.set(x,h/2,back);g.add(col);const tr=mesh(new THREE.BoxGeometry(.4,1.2,D),M.steel);tr.position.set(x,h+.85,uF+D/2);tr.userData.roof=1;g.add(tr);}
+  if(state.night){const s=spot();s.position.set(0,h-1,uF);g.add(s);}
+ }
+ if(o.facade){const h=o.roof?top+o.roofClear:top+1.5;const f=mesh(new THREE.BoxGeometry(L,h,.4),new THREE.MeshStandardMaterial({color:o.facadeColor,roughness:.75}));f.position.set(0,h/2,back+.5);g.add(f);}
+ return g;
+}
+function buildCorner(o){
+ const g=new THREE.Group(),P=profile(o.tiers),Q=Math.PI/2,SEG=28;
+ for(const pts of P.polys){const v=pts.map(p=>new THREE.Vector2(Math.max(0,p[0]),p[1]));v.push(v[0].clone());g.add(mesh(new THREE.LatheGeometry(v,SEG,0,Q),M.concreteDS));}
+ const list=[];
+ for(const r of P.rows){const s=seatSpec(o,r),rc=r.u+s.off,n=Math.max(2,Math.ceil(Q*rc/3)),da=Q/n,ch=2*rc*Math.sin(da/2)*1.02,c=rowColor(o,r);
+  for(let j=0;j<n;j++){const a=(j+.5)*da;list.push({x:rc*Math.sin(a),y:s.y,z:rc*Math.cos(a),a,len:ch,h:s.h,dep:s.dep,c});}}
+ g.add(seatsInstanced(o,list,o.standing?new THREE.MeshStandardMaterial({roughness:.85}):seatMat(5.5)));
+ const back=P.depth+1;
+ if(o.roof){const h=P.top+o.roofClear;const rg=new THREE.RingGeometry(.5,back,SEG,1,-Q,Q);rg.rotateX(-Math.PI/2);const rm=mesh(rg,new THREE.MeshStandardMaterial({color:o.roofColor,roughness:.5,side:THREE.DoubleSide}));rm.position.y=h;rm.userData.roof=1;g.add(rm);
+  for(const a of [Q*.2,Q*.5,Q*.8]){const col=mesh(new THREE.BoxGeometry(.8,h,.8),M.steel);col.position.set(back*Math.sin(a),h/2,back*Math.cos(a));g.add(col);}}
+ if(o.facade){const h=o.roof?P.top+o.roofClear:P.top+1.5;const f=mesh(new THREE.CylinderGeometry(back+.5,back+.5,h,SEG,1,true,0,Q),new THREE.MeshStandardMaterial({color:o.facadeColor,roughness:.75,side:THREE.DoubleSide}));f.position.y=h/2;g.add(f);}
+ return g;
+}
+function buildFlood(o){
+ const g=new THREE.Group(),h=o.height,w=o.headW;
+ const m=mesh(new THREE.CylinderGeometry(.5,1.1,h,10),M.steel);m.position.y=h/2;g.add(m);
+ const head=new THREE.Group();head.position.set(0,h,.8);head.rotation.x=.38;
+ const fr=mesh(new THREE.BoxGeometry(w,w*.55,.6),M.dark);head.add(fr);
+ const lp=mesh(new THREE.PlaneGeometry(w*.92,w*.46),M.lamp);lp.position.z=.31;head.add(lp);
+ g.add(head);
+ if(state.night){const s=spot();s.position.set(0,h,1);s.intensity=6;g.add(s);}
+ return g;
+}
+function boardTex(o){return canvasTex(512,256,(x,w,h)=>{x.fillStyle='#07090c';x.fillRect(0,0,w,h);x.fillStyle='#ff6a3d';x.fillRect(0,0,w,54);x.fillStyle='#16090a';x.font='700 34px "Barlow Condensed",sans-serif';x.textAlign='center';x.fillText(String(design.name).toUpperCase().slice(0,30),w/2,40);x.fillStyle='#fff';x.font='700 76px "Barlow Condensed",sans-serif';x.fillText(String(o.text).slice(0,22),w/2,170);x.fillStyle='#4fb3e8';x.font='600 30px "Barlow Condensed",sans-serif';x.fillText("62'",w/2,226);});}
+function buildBoard(o){
+ const g=new THREE.Group();
+ const fr=mesh(new THREE.BoxGeometry(o.w+.6,o.h+.6,.8),M.dark);fr.position.y=o.h/2;g.add(fr);
+ const sc=mesh(new THREE.PlaneGeometry(o.w,o.h),new THREE.MeshBasicMaterial({map:boardTex(o)}));sc.position.set(0,o.h/2,.41);g.add(sc);
+ if(o.legs&&o.pos.y>0)for(const s of[-1,1]){const l=mesh(new THREE.BoxGeometry(.7,o.pos.y,.7),M.steel);l.position.set(s*o.w*.35,-o.pos.y/2,-.2);g.add(l);}
+ return g;
+}
+function buildBlock(o){
+ const g=new THREE.Group();
+ const b=mesh(new THREE.BoxGeometry(o.w,o.h,o.d),new THREE.MeshStandardMaterial({color:o.color,roughness:.8}));b.position.y=o.h/2;g.add(b);
+ const r=mesh(new THREE.BoxGeometry(o.w+.6,.5,o.d+.6),M.dark);r.position.y=o.h+.25;g.add(r);
+ return g;
+}
+const BUILD={stand:buildStand,corner:buildCorner,floodlight:buildFlood,scoreboard:buildBoard,block:buildBlock};
+
+let pitchG=null;
+function pitchTexture(p){
+ const S=8,L=p.length,W=p.width,re=p.runoffEnd,rs=p.runoffSide;
+ const t=canvasTex(Math.round((L+2*re)*S),Math.round((W+2*rs)*S),(x,cw,ch)=>{
+  x.fillStyle=p.grass;x.fillRect(0,0,cw,ch);
+  if(p.stripes>0){const sw=L/p.stripes*S;x.fillStyle='#'+new THREE.Color(p.grass).offsetHSL(0,0,.045).getHexString();for(let i=-40;i<p.stripes+40;i+=2)x.fillRect(re*S+i*sw,0,sw,ch);}
+  const X=v=>(re+v)*S,Y=v=>(rs+v)*S;x.strokeStyle='#fff';x.fillStyle='#fff';x.lineWidth=.12*S;
+  const ln=(a,b,c,d)=>{x.beginPath();x.moveTo(X(a),Y(b));x.lineTo(X(c),Y(d));x.stroke();};
+  const rc=(a,b,c,d)=>{x.beginPath();x.rect(X(Math.min(a,c)),Y(Math.min(b,d)),Math.abs(c-a)*S,Math.abs(d-b)*S);x.stroke();};
+  const arc=(cx,cy,r,a0,a1)=>{x.beginPath();x.arc(X(cx),Y(cy),r*S,a0,a1);x.stroke();};
+  const dot=(cx,cy)=>{x.beginPath();x.arc(X(cx),Y(cy),.2*S,0,7);x.fill();};
+  rc(0,0,L,W);ln(L/2,0,L/2,W);arc(L/2,W/2,9.15,0,7);dot(L/2,W/2);
+  const th=Math.acos(5.5/9.15);
+  for(const [x0,dir] of [[0,1],[L,-1]]){rc(x0,W/2-20.16,x0+dir*16.5,W/2+20.16);rc(x0,W/2-9.16,x0+dir*5.5,W/2+9.16);dot(x0+dir*11,W/2);
+   if(dir>0)arc(11,W/2,9.15,-th,th);else arc(L-11,W/2,9.15,Math.PI-th,Math.PI+th);}
+  arc(0,0,1,0,Math.PI/2);arc(L,0,1,Math.PI/2,Math.PI);arc(L,W,1,Math.PI,1.5*Math.PI);arc(0,W,1,1.5*Math.PI,2*Math.PI);
+ });
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+function buildPitch(){
+ if(pitchG){scene.remove(pitchG);dispose(pitchG);}
+ const p=design.pitch,g=new THREE.Group(),L=p.length,W=p.width;
+ const pl=mesh(new THREE.PlaneGeometry(L+2*p.runoffEnd,W+2*p.runoffSide),new THREE.MeshStandardMaterial({map:pitchTexture(p),roughness:.95}));
+ pl.rotation.x=-Math.PI/2;pl.position.y=.03;pl.receiveShadow=true;g.add(pl);
+ for(const s of[-1,1]){const go=new THREE.Group();go.position.x=s*L/2;
+  for(const z of[-3.66,3.66]){const po=mesh(new THREE.CylinderGeometry(.06,.06,2.44,8),M.white);po.position.set(0,1.22,z);go.add(po);}
+  const cb=mesh(new THREE.CylinderGeometry(.06,.06,7.32,8),M.white);cb.rotation.x=Math.PI/2;cb.position.y=2.44;go.add(cb);
+  const net=mesh(new THREE.BoxGeometry(2,2.44,7.32),M.net);net.position.set(s*1.02,1.22,0);go.add(net);g.add(go);}
+ for(const [x,z] of[[-L/2,-W/2],[L/2,-W/2],[L/2,W/2],[-L/2,W/2]]){const f=mesh(new THREE.CylinderGeometry(.03,.03,1.5,6),M.white);f.position.set(x,.75,z);g.add(f);const fl=mesh(new THREE.PlaneGeometry(.45,.32),new THREE.MeshStandardMaterial({color:'#ffd000',side:THREE.DoubleSide}));fl.position.set(x+.23,1.34,z);g.add(fl);}
+ g.traverse(n=>{if(n.isMesh)n.castShadow=n!==pl;});
+ scene.add(g);pitchG=g;
+}
+
+/* ---------- state ---------- */
+const state={night:false,snap:true,mode:'translate',roofs:true};
+let design=TPL.large(), sel=null, groups={}, hist=[], hi=-1;
+
+const tc=new TransformControls(camera,renderer.domElement);
+tc.size=.9; scene.add(tc);
+let gizmoUsed=false;
+tc.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value;if(e.value)gizmoUsed=true;else onTransformEnd();});
+tc.addEventListener('objectChange',onTransformLive);
+const selBox=new THREE.BoxHelper(undefined,0xff6a3d);selBox.visible=false;scene.add(selBox);
+
+function rebuild(o){
+ const old=groups[o.id];if(old){objRoot.remove(old);dispose(old);}
+ const g=BUILD[o.type](o);
+ g.position.set(o.pos.x,o.pos.y||0,o.pos.z);g.rotation.y=(o.rot||0)*D2R;g.visible=!o.hidden;g.userData.id=o.id;
+ g.traverse(n=>{if(n.isMesh){n.castShadow=!n.userData.noCast;n.receiveShadow=true;if(n.userData.roof)n.visible=state.roofs;}});
+ objRoot.add(g);groups[o.id]=g;
+ if(sel===o.id){tc.attach(g);selBox.setFromObject(g);}
+}
+function rebuildAll(){for(const id in groups){objRoot.remove(groups[id]);dispose(groups[id]);}groups={};design.objects.forEach(rebuild);}
+function loadDesign(d,keepSel){
+ design=d;buildPitch();rebuildAll();
+ select(keepSel&&(keepSel==='pitch'||design.objects.some(o=>o.id===keepSel))?keepSel:null);
+ $('#dname').value=design.name;updateStats();
+}
+function commit(){
+ hist=hist.slice(0,hi+1);hist.push(JSON.stringify(design));if(hist.length>120)hist.shift();hi=hist.length-1;
+ try{localStorage.setItem('sd.current',hist[hi]);}catch(e){}
+ $('#bUndo').disabled=hi<=0;$('#bRedo').disabled=hi>=hist.length-1;
+}
+function undo(){if(hi>0){hi--;loadDesign(JSON.parse(hist[hi]),sel);afterHist();}}
+function redo(){if(hi<hist.length-1){hi++;loadDesign(JSON.parse(hist[hi]),sel);afterHist();}}
+function afterHist(){$('#bUndo').disabled=hi<=0;$('#bRedo').disabled=hi>=hist.length-1;try{localStorage.setItem('sd.current',hist[hi]);}catch(e){}}
+
+const getObj=id=>id==='pitch'?design.pitch:design.objects.find(o=>o.id===id);
+function select(id){
+ sel=id;const g=id&&id!=='pitch'?groups[id]:null;
+ if(g){tc.attach(g);selBox.setFromObject(g);selBox.visible=true;}else{tc.detach();selBox.visible=false;}
+ gizmoAxes();renderOutliner();renderProps();
+}
+function gizmoAxes(){
+ const o=sel&&sel!=='pitch'?getObj(sel):null;if(!o)return;
+ const m=state.mode,lift=o.type==='scoreboard'||o.type==='block';tc.setMode(m);
+ if(m==='translate'){tc.showX=tc.showZ=true;tc.showY=lift;}
+ else if(m==='rotate'){tc.showX=tc.showZ=false;tc.showY=true;}
+ else{const a={stand:[1,0,1],corner:[1,0,1],floodlight:[0,1,0],scoreboard:[1,1,0],block:[1,1,1]}[o.type];tc.showX=!!a[0];tc.showY=!!a[1];tc.showZ=!!a[2];}
+ tc.setSpace(m==='translate'?'world':'local');
+ tc.setTranslationSnap(state.snap?1:null);tc.setRotationSnap(state.snap?15*D2R:null);tc.setScaleSnap(state.snap?.05:null);
+}
+const yawOf=g=>new THREE.Euler().setFromQuaternion(g.quaternion,'YXZ').y;
+function onTransformLive(){
+ const o=getObj(sel),g=groups[sel];if(!o||!g)return;
+ o.pos={x:+g.position.x.toFixed(2),y:o.type==='scoreboard'||o.type==='block'?+Math.max(0,g.position.y).toFixed(2):0,z:+g.position.z.toFixed(2)};
+ o.rot=+(yawOf(g)/D2R).toFixed(1);selBox.setFromObject(g);
+}
+function onTransformEnd(){
+ const o=getObj(sel),g=groups[sel];if(!o||!g)return;
+ if(state.mode==='scale'){const s=g.scale,ax=Math.abs(s.x),ay=Math.abs(s.y),az=Math.abs(s.z),cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+  if(o.type==='stand'){o.length=Math.round(cl(o.length*ax,5,400));o.tiers.forEach(t=>t.rows=Math.round(cl(t.rows*az,2,120)));}
+  if(o.type==='corner'){const k=Math.max(ax,az)===1?Math.min(ax,az):Math.max(ax,az);o.tiers.forEach(t=>t.rows=Math.round(cl(t.rows*k,2,120)));}
+  if(o.type==='floodlight')o.height=Math.round(cl(o.height*ay,10,90));
+  if(o.type==='scoreboard'){o.w=+cl(o.w*ax,4,40).toFixed(1);o.h=+cl(o.h*ay,2,20).toFixed(1);}
+  if(o.type==='block'){o.w=+cl(o.w*ax,2,200).toFixed(1);o.h=+cl(o.h*ay,2,80).toFixed(1);o.d=+cl(o.d*az,2,200).toFixed(1);}
+ }
+ rebuild(o);commit();renderProps();updateStats();
+}
+
+/* ---------- capacity & stats ---------- */
+function capOf(o){
+ if(o.hidden)return 0;
+ if(o.type==='stand'){const per=Math.floor(o.length/SEAT_W);return Math.round(o.tiers.reduce((s,t)=>s+Math.max(2,Math.round(t.rows))*per,0)*(o.standing?STAND_F:1)*AISLE);}
+ if(o.type==='corner'){const P=profile(o.tiers);return Math.round(P.rows.reduce((s,r)=>s+Math.floor(Math.PI/2*(r.u+r.d*.6)/SEAT_W),0)*(o.standing?STAND_F:1)*AISLE);}
+ return 0;
+}
+const classOf=c=>c<1?'Empty ground':c<15000?'Club ground':c<45000?'Mid-size stadium':c<60000?'Large stadium':'Major bowl';
+function updateStats(){
+ let tot=0,stand=0;for(const o of design.objects){const c=capOf(o);tot+=c;if(o.standing)stand+=c;}
+ const b=new THREE.Box3();objRoot.children.forEach(g=>{if(g.visible)b.expandByObject(g);});
+ const p=design.pitch;if(b.isEmpty())b.set(new THREE.Vector3(-p.length/2,0,-p.width/2),new THREE.Vector3(p.length/2,0,p.width/2));
+ const sz=b.getSize(new THREE.Vector3());
+ $('#hCap').textContent=fmt(tot);$('#hCls').textContent=classOf(tot);
+ $('#stats').innerHTML=`<div class="big">${fmt(tot)}</div><div class="cls">${classOf(tot)}</div>
+ <div class="row">Seated <b>${fmt(tot-stand)}</b></div><div class="row">Standing <b>${fmt(stand)}</b></div>
+ <div class="row">Footprint <b>${Math.round(Math.max(sz.x,p.length+2*p.runoffEnd))} × ${Math.round(Math.max(sz.z,p.width+2*p.runoffSide))} m</b></div>
+ <div class="row">Height <b>${Math.round(sz.y)} m</b></div>`;
+}
+
+/* ---------- outliner ---------- */
+const TY={pitch:['PI','#7cc56f'],stand:['ST','#ff8a63'],corner:['CR','#ffb35c'],floodlight:['FL','#f5e663'],scoreboard:['SB','#4fb3e8'],block:['BL','#b8a891']};
+const ICO={eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a10 10 0 0 0 5.4-1.6"/></svg>',del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'};
+function renderOutliner(){
+ const items=[{id:'pitch',name:'Pitch',type:'pitch'},...design.objects];
+ $('#olist').innerHTML=items.map(o=>`<div class="oi${sel===o.id?' sel':''}${o.hidden?' hid':''}" data-id="${esc(o.id)}"><span class="ty" style="background:${TY[o.type][1]}">${TY[o.type][0]}</span><span class="nm">${esc(o.name)}</span>${o.type==='pitch'?'':`<button class="ib" data-act="hide" title="${o.hidden?'Show':'Hide'} (H)" aria-label="${o.hidden?'Show':'Hide'}">${o.hidden?ICO.off:ICO.eye}</button><button class="ib" data-act="del" title="Delete (X)" aria-label="Delete">${ICO.del}</button>`}</div>`).join('');
+}
+$('#olist').addEventListener('click',e=>{
+ const row=e.target.closest('.oi');if(!row)return;const id=row.dataset.id,act=e.target.closest('[data-act]')?.dataset.act;
+ if(act==='hide'){toggleHide(id);return;}if(act==='del'){del(id);return;}
+ select(id);document.body.classList.remove('show-out');
+});
+$('#olist').addEventListener('dblclick',e=>{const row=e.target.closest('.oi');if(row){select(row.dataset.id);focusSel();}});
+function toggleHide(id){const o=getObj(id);if(!o||id==='pitch')return;o.hidden=!o.hidden;groups[id].visible=!o.hidden;commit();renderOutliner();updateStats();}
+function del(id){if(!id||id==='pitch')return;const g=groups[id];if(g){if(sel===id)select(null);objRoot.remove(g);dispose(g);delete groups[id];}design.objects=design.objects.filter(o=>o.id!==id);commit();renderOutliner();renderProps();updateStats();}
+function dup(id){const o=getObj(id);if(!o||id==='pitch')return;const n=clone(o);n.id=uid();n.side='';n.name=o.name+' copy';n.pos.x+=12;n.pos.z+=12;design.objects.push(n);rebuild(n);commit();select(n.id);updateStats();}
+
+/* ---------- properties ---------- */
+const FIELDS={
+ stand:[['length','Length (m)','num',5,400,1],['standing','Standing terrace','chk'],['seatColor','Seat colour','col'],['accentColor','Accent colour','col'],['pattern','Seat pattern','sel',['solid','stripes','tiers','fade']],['roof','Roof','chk'],['roofOverhang','Roof reach past front (m)','num',-20,25,.5],['roofClear','Roof clearance (m)','num',2,25,.5],['roofColor','Roof colour','col'],['facade','Back facade','chk'],['facadeColor','Facade colour','col']],
+ corner:[['standing','Standing terrace','chk'],['seatColor','Seat colour','col'],['accentColor','Accent colour','col'],['pattern','Seat pattern','sel',['solid','stripes','tiers','fade']],['roof','Roof','chk'],['roofClear','Roof clearance (m)','num',2,25,.5],['roofColor','Roof colour','col'],['facade','Back facade','chk'],['facadeColor','Facade colour','col']],
+ floodlight:[['height','Mast height (m)','num',10,90,1],['headW','Lamp head width (m)','num',3,20,.5]],
+ scoreboard:[['w','Width (m)','num',4,40,.5],['h','Height (m)','num',2,20,.5],['legs','Support legs','chk'],['text','Screen text','txt']],
+ block:[['w','Width (m)','num',2,200,.5],['d','Depth (m)','num',2,200,.5],['h','Height (m)','num',2,80,.5],['color','Colour','col']],
+ pitch:[['length','Pitch length (m)','num',90,120,.5],['width','Pitch width (m)','num',45,90,.5],['runoffSide','Run-off beside touchlines (m)','num',1,20,.5],['runoffEnd','Run-off behind goal lines (m)','num',1,20,.5],['grass','Grass colour','col'],['stripes','Mowing stripes','num',0,30,1]]
+};
+const TFIELDS=[['rows','Rows',2,120,1],['rake','Rake (°)',10,40,.5],['rowDepth','Row depth (m)',.7,1.2,.05],['lift','Height above tier below (m)',0,15,.5],['setback','Setback (m, negative overhangs)',-15,15,.5]];
+function fld(k,label,kind,a,b,c,v){
+ if(kind==='num')return`<div class="f"><span>${label}</span><div class="nr"><input type="range" min="${a}" max="${b}" step="${c}" value="${esc(v)}" data-k="${k}" aria-label="${label}"><input type="number" min="${a}" max="${b}" step="${c}" value="${esc(v)}" data-k="${k}" aria-label="${label}"></div></div>`;
+ if(kind==='chk')return`<label class="f chk"><input type="checkbox" data-k="${k}"${v?' checked':''}><span>${label}</span></label>`;
+ if(kind==='col')return`<label class="f"><span>${label}</span><input type="color" data-k="${k}" value="${esc(v)}"></label>`;
+ if(kind==='sel')return`<label class="f"><span>${label}</span><select data-k="${k}">${a.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select></label>`;
+ return`<label class="f"><span>${label}</span><input type="text" maxlength="40" data-k="${k}" value="${esc(v)}"></label>`;
+}
+function renderProps(){
+ const el=$('#pbody'),o=sel?getObj(sel):null;
+ if(!o){
+  const tot=design.objects.reduce((s,x)=>s+capOf(x),0);
+  el.innerHTML=`<div class="ptitle" style="margin-top:12px">${esc(design.name)}</div><p class="psub">${fmt(tot)} capacity · ${classOf(tot)}</p>
+  <div class="acts"><button class="pri" data-act="grow">Grow stadium one step</button></div>
+  <h4>Start from a base</h4><div class="acts"><button data-tpl="small">Small</button><button data-tpl="medium">Medium</button><button data-tpl="large">Large</button></div>
+  <h4>Stands</h4>${design.objects.filter(x=>capOf(x)>0).map(x=>`<div class="slot"><span>${esc(x.name)}</span><b>${fmt(capOf(x))}</b></div>`).join('')||'<p class="note">No stands yet. Use Add or Grow.</p>'}
+  <h4>How to build</h4><p class="note">Click any stand to select it, then drag the gizmo or edit its numbers here. Add tiers to a stand to expand it upward, use Expand → Close the bowl to fill the corners, and Grow to step a small ground up to a big bowl.</p>`;
+  return;
+ }
+ const type=sel==='pitch'?'pitch':o.type,parts=[];
+ parts.push(`<div class="ptitle" style="margin-top:12px">${esc(type==='pitch'?'Pitch':o.name)}</div><p class="psub">${{pitch:'Playing surface and run-off',stand:o.standing?'Standing terrace':'Seated stand',corner:'Corner infill',floodlight:'Floodlight mast',scoreboard:'Scoreboard',block:'Building block'}[type]}${capOf(o)?' · '+fmt(capOf(o))+(o.standing?' places':' seats'):''}</p>`);
+ if(type!=='pitch'){
+  parts.push(fld('name','Name','txt',0,0,0,o.name));
+  const lift=type==='scoreboard'||type==='block';
+  parts.push(`<div class="grid2"><label class="f"><span>X (m)</span><input type="number" step="0.5" data-k="pos.x" value="${o.pos.x}"></label><label class="f"><span>Z (m)</span><input type="number" step="0.5" data-k="pos.z" value="${o.pos.z}"></label>${lift?`<label class="f"><span>Elevation (m)</span><input type="number" step="0.5" min="0" data-k="pos.y" value="${o.pos.y}"></label>`:''}<label class="f"><span>Rotation (°)</span><input type="number" step="5" data-k="rot" value="${o.rot}"></label></div>`);
+  const acts=[];
+  if(type==='stand'||type==='corner')acts.push('<button class="pri" data-act="addtier">+ Add tier</button>');
+  if(type==='stand')acts.push('<button data-act="extend">Extend 10 m</button><button data-act="shorten">Shorten 10 m</button>');
+  if(type==='floodlight'||type==='scoreboard')acts.push('<button data-act="aim">Face the pitch</button>');
+  acts.push('<button data-act="dup">Duplicate</button><button data-act="del">Delete</button>');
+  parts.push(`<div class="acts">${acts.join('')}</div>`);
+ }
+ parts.push(`<h4>Settings</h4>`+FIELDS[type].map(f=>fld(f[0],f[1],f[2],f[3],f[4],f[5],o[f[0]])).join(''));
+ if(o.tiers){
+  const P=profile(o.tiers);
+  parts.push(`<h4>Tiers <span>${Math.round(P.depth)} m deep · ${Math.round(P.top)} m high</span></h4>`+o.tiers.map((t,i)=>`<details class="tier"${i===o.tiers.length-1?' open':''}><summary><b>Tier ${i+1}</b><span>${t.rows} rows · ${t.rake}°</span></summary><div>${TFIELDS.filter(f=>i||(f[0]!=='lift'&&f[0]!=='setback')).map(f=>fld(`tiers.${i}.${f[0]}`,f[1],'num',f[2],f[3],f[4],t[f[0]])).join('')}${i?'':fld('tiers.0.front','Front wall height (m)','num',.5,6,.1,t.front)}${o.tiers.length>1?`<button data-act="rmtier" data-i="${i}">Remove tier ${i+1}</button>`:''}</div></details>`).join(''));
+ }
+ if(type==='pitch')parts.push(`<p class="note">Law 1 allows 100–110 m by 64–75 m for international matches; FIFA recommends 105 × 68 m.</p>`);
+ el.innerHTML=parts.join('');
+}
+function setPath(o,k,v){const ks=k.split('.');let t=o;for(let i=0;i<ks.length-1;i++)t=t[ks[i]];t[ks.at(-1)]=v;}
+function onField(e,final){
+ const t=e.target,k=t.dataset.k;if(!k||!sel)return;const o=getObj(sel);if(!o)return;let v;
+ if(t.type==='checkbox')v=t.checked;
+ else if(t.type==='range'||t.type==='number'){v=parseFloat(t.value);if(isNaN(v))return;if(t.min!==''&&final)v=Math.max(+t.min,v);if(t.max!==''&&final)v=Math.min(+t.max,v);$$(`[data-k="${k}"]`).forEach(x=>{if(x!==t||final)x.value=v;});}
+ else v=t.value;
+ setPath(o,k,v);
+ if(sel==='pitch')buildPitch();
+ else if(k.startsWith('pos')||k==='rot'){const g=groups[sel];g.position.set(o.pos.x,o.pos.y||0,o.pos.z);g.rotation.set(0,(o.rot||0)*D2R,0);selBox.setFromObject(g);if(k==='pos.y'&&o.type==='scoreboard')rebuild(o);}
+ else if(k==='name')renderOutliner();
+ else rebuild(o);
+ updateStats();
+ if(final){commit();if(t.type==='checkbox'||t.tagName==='SELECT'||k.startsWith('tiers')||k==='name')renderProps();}
+}
+$('#pbody').addEventListener('input',e=>onField(e,false));
+$('#pbody').addEventListener('change',e=>onField(e,true));
+$('#pbody').addEventListener('click',e=>{
+ const b=e.target.closest('[data-act],[data-tpl]');if(!b)return;
+ if(b.dataset.tpl){newFrom(b.dataset.tpl);return;}
+ const o=sel?getObj(sel):null,a=b.dataset.act;
+ if(a==='grow'){grow();return;}
+ if(!o)return;
+ if(a==='addtier')addTier(o);
+ else if(a==='rmtier'){o.tiers.splice(+b.dataset.i,1);}
+ else if(a==='extend')o.length=Math.min(400,o.length+10);
+ else if(a==='shorten')o.length=Math.max(5,o.length-10);
+ else if(a==='aim')o.rot=aim(o.pos.x,o.pos.z);
+ else if(a==='dup'){dup(sel);return;}
+ else if(a==='del'){del(sel);return;}
+ rebuild(o);commit();renderProps();updateStats();
+});
+$('#dname').addEventListener('input',e=>{design.name=e.target.value;design.objects.filter(o=>o.type==='scoreboard').forEach(rebuild);if(!sel)renderProps();});
+$('#dname').addEventListener('change',commit);
+
+/* ---------- expansions ---------- */
+function addTier(o){const l=o.tiers.at(-1);o.tiers.push({rows:Math.max(10,Math.round(l.rows*.8)),rake:Math.min(37,l.rake+3),rowDepth:l.rowDepth,lift:4,setback:-3,front:1.2});}
+const stands=()=>design.objects.filter(o=>o.type==='stand');
+const rowsOf=o=>o.tiers.reduce((s,t)=>s+t.rows,0);
+function bySide(){const m={};stands().forEach(o=>{if(o.side&&!m[o.side])m[o.side]=o;});return m;}
+function ensureSides(){
+ const p=design.pitch,m=bySide(),ref=stands()[0];let made=0;
+ for(const s of['N','S','E','W'])if(!m[s]){const opp={N:'S',S:'N',E:'W',W:'E'}[s];const src=m[opp]||ref;
+  const o=stand({N:'North stand',S:'South stand',E:'East end',W:'West end'}[s],s,p,src?clone(src.tiers):[T(16,28)],src?{seatColor:src.seatColor,accentColor:src.accentColor,roof:src.roof,roofColor:src.roofColor,facade:src.facade,facadeColor:src.facadeColor}:{});
+  design.objects.push(o);m[s]=o;made++;}
+ return made;
+}
+function closeBowl(){
+ ensureSides();const p=design.pitch,m=bySide();
+ for(const s in m){const [x,z,rot,len]=SIDE[s](p);Object.assign(m[s],{pos:{x,y:0,z},rot,length:len});}
+ const Q={NE:['N','E'],NW:['N','W'],SW:['S','W'],SE:['S','E']};let made=0;
+ for(const q in Q){
+  const ex=design.objects.find(o=>o.type==='corner'&&o.side===q);if(ex){const [x,z,rot]=QUAD[q](p);Object.assign(ex,{pos:{x,y:0,z},rot});continue;}
+  const [a,b]=Q[q].map(s=>m[s]),src=rowsOf(a)<=rowsOf(b)?a:b;
+  design.objects.push(corner(q,p,clone(src.tiers.map(t=>({...t})).filter((t,i)=>!(src.standing&&i>0))),{seatColor:a.seatColor,accentColor:a.accentColor,pattern:a.pattern==='stripes'?'stripes':'solid',roof:a.roof||b.roof,roofClear:Math.max(a.roofClear,b.roofClear),roofColor:a.roofColor,facade:a.facade||b.facade,facadeColor:a.facadeColor}));made++;
+ }
+ return made;
+}
+function roofAll(){let n=0;design.objects.forEach(o=>{if((o.type==='stand'||o.type==='corner')&&!o.roof){o.roof=true;o.facade=true;n++;}});return n;}
+function tierAll(max=9){let n=0;design.objects.forEach(o=>{if((o.type==='stand'||o.type==='corner')&&!o.standing&&o.tiers.length<max){addTier(o);n++;}});return n;}
+function addLights(){
+ const b=new THREE.Box3();objRoot.children.forEach(g=>b.expandByObject(g));const p=design.pitch;
+ const ex=b.isEmpty()?p.length/2+15:Math.max(b.max.x,-b.min.x)+10,ez=b.isEmpty()?p.width/2+15:Math.max(b.max.z,-b.min.z)+10,h=Math.max(35,Math.round((b.isEmpty()?0:b.max.y)+15));
+ for(const [x,z] of[[ex,-ez],[-ex,-ez],[ex,ez],[-ex,ez]])design.objects.push(flood(Math.round(x),Math.round(z),h));
+}
+function addBoards(){const g=geo(design.pitch);design.objects.push(board(g.xe-4,10,-(g.zs-4),12,6),board(-(g.xe-4),10,g.zs-4,12,6));}
+function grow(){
+ let msg;const st=stands(),hasCorners=design.objects.some(o=>o.type==='corner');
+ if(st.filter(o=>o.side).length<4||Object.keys(bySide()).length<4)msg=`Built ${ensureSides()} missing stand(s)`;
+ else if(design.objects.some(o=>(o.type==='stand'||o.type==='corner')&&!o.roof))msg=`Roofed ${roofAll()} stand(s)`;
+ else if(st.some(o=>!o.standing&&o.tiers.length<2)){let n=0;st.forEach(o=>{if(!o.standing&&o.tiers.length<2){addTier(o);n++;}});msg=`Added a second tier to ${n} stand(s)`;}
+ else if(!hasCorners||design.objects.filter(o=>o.type==='corner').length<4)msg=`Closed the bowl with ${closeBowl()} corner(s)`;
+ else if(design.objects.some(o=>(o.type==='stand'||o.type==='corner')&&!o.standing&&o.tiers.length<3))msg=`Added a tier to ${tierAll(3)} section(s)`;
+ else{design.objects.forEach(o=>{if(o.tiers)o.tiers.at(-1).rows=Math.min(120,o.tiers.at(-1).rows+4);});msg='Added 4 rows to every top tier';}
+ rebuildAll();commit();select(sel&&getObj(sel)?sel:null);updateStats();toast(msg);
+}
+function expand(k){
+ let msg;
+ if(k==='grow'){grow();return;}
+ if(k==='tierall')msg=`Added a tier to ${tierAll()} section(s)`;
+ if(k==='bowl')msg=`Bowl closed, ${closeBowl()} corner(s) added`;
+ if(k==='roofall')msg=`Roofed ${roofAll()} section(s)`;
+ if(k==='rowsall'){design.objects.forEach(o=>{if(o.tiers)o.tiers.at(-1).rows=Math.min(120,o.tiers.at(-1).rows+4);});msg='Added 4 rows to every top tier';}
+ if(k==='lights'){addLights();msg='Added 4 floodlight masts';}
+ if(k==='boards'){addBoards();msg='Added 2 scoreboards';}
+ rebuildAll();commit();select(sel&&getObj(sel)?sel:null);updateStats();toast(msg);
+}
+function addObj(kind){
+ const p=design.pitch,m=bySide();let o;
+ if(kind==='stand'||kind==='terrace'){const free=['N','S','E','W'].find(s=>!m[s]);const extra=kind==='terrace'?{standing:true,seatColor:'#5b6670'}:{};
+  o=free?stand(kind==='terrace'?'Terrace':'Stand',free,p,[T(16,28)],extra):make('stand',Object.assign({name:kind==='terrace'?'Terrace':'Stand',pos:{x:Math.round(orbit.target.x),y:0,z:Math.round(orbit.target.z)}},extra));}
+ else if(kind==='corner'){const q=['NE','NW','SW','SE'].find(q=>!design.objects.some(o=>o.type==='corner'&&o.side===q));const src=m.N||stands()[0];o=q?corner(q,p,src?clone(src.tiers):[T(16,28)],src?{seatColor:src.seatColor,accentColor:src.accentColor}:{}):make('corner',{pos:{x:Math.round(orbit.target.x),y:0,z:Math.round(orbit.target.z)}});}
+ else{const g=geo(p);o=kind==='floodlight'?flood(g.xe+25,-(g.zs+25),40):kind==='scoreboard'?board(g.xe-4,10,-(g.zs-4)):make('block',{pos:{x:0,y:0,z:-(g.zs+60)}});}
+ design.objects.push(o);rebuild(o);commit();select(o.id);updateStats();toast('Added '+o.name.toLowerCase());
+}
+function newFrom(k){loadDesign(TPL[k]());commit();flyTo(...VIEWS.persp());toast('Started from '+({small:'the small club ground',medium:'the medium stadium',large:'the large bowl',empty:'an empty pitch'})[k]);}
+
+/* ---------- camera ---------- */
+let tween=null;
+function flyTo(pos,tgt){tween={t:0,p0:camera.position.clone(),p1:new THREE.Vector3(...pos),q0:orbit.target.clone(),q1:new THREE.Vector3(...tgt)};if(matchMedia('(prefers-reduced-motion: reduce)').matches)tween.t=.999;}
+const VIEWS={
+ persp:()=>{const s=sceneSize();return[[s*.9,s*.7,s*1.0],[0,0,0]];},
+ top:()=>[[0,sceneSize()*1.9,.1],[0,0,0]],
+ tv:()=>{const g=geo(design.pitch);return[[0,26,-(g.zs+28)],[0,0,4]];},
+ side:()=>{const g=geo(design.pitch);return[[g.xe+50,22,0],[0,2,0]];},
+ fan:()=>{const g=geo(design.pitch);return[[18,9,g.zs+10],[-10,2,-10]];}
+};
+function sceneSize(){const b=new THREE.Box3();objRoot.children.forEach(g=>{if(g.visible)b.expandByObject(g);});const p=design.pitch;return Math.max(150,b.isEmpty()?0:Math.max(b.max.x-b.min.x,b.max.z-b.min.z),p.length*1.2);}
+function focusSel(){const g=sel&&sel!=='pitch'?groups[sel]:null;const b=g?new THREE.Box3().setFromObject(g):new THREE.Box3(new THREE.Vector3(-60,0,-40),new THREE.Vector3(60,0,40));const c=b.getCenter(new THREE.Vector3()),r=Math.max(20,b.getSize(new THREE.Vector3()).length());const dir=camera.position.clone().sub(orbit.target).normalize();flyTo(c.clone().add(dir.multiplyScalar(r*1.1)).toArray(),c.toArray());}
+function view(k){if(k==='focus')return focusSel();const [p,t]=VIEWS[k]();flyTo(p,t);}
+
+/* ---------- night ---------- */
+function setNight(n){
+ state.night=n;$('#bNight').textContent=n?'Day lighting':'Night match lighting';
+ scene.background=new THREE.Color(n?'#0a0f1c':'#9cc6e6');scene.fog=new THREE.Fog(n?'#0a0f1c':'#9cc6e6',600,2200);
+ hemi.intensity=n?.35:1.3;sun.intensity=n?.35:2.6;sun.color.set(n?'#9fb4ff':'#fff4e0');
+ M.lamp.emissiveIntensity=n?3:.2;M.fascia.emissiveIntensity=n?1.6:0;
+ vp.style.background=n?'#0a0f1c':'#9cc6e6';rebuildAll();if(sel&&groups[sel])select(sel);
+}
+
+function toggleRoofs(){state.roofs=!state.roofs;$('#bRoofs').innerHTML=(state.roofs?'Hide roofs to see inside':'Show roofs')+' <kbd>T</kbd>';objRoot.traverse(n=>{if(n.userData.roof)n.visible=state.roofs;});toast(state.roofs?'Roofs shown':'Roofs hidden');}
+/* ---------- picking ---------- */
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button};gizmoUsed=false;});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),b=down.b;down=null;
+ if(moved>5||gizmoUsed||b!==0)return;
+ const r=renderer.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,camera);
+ const hit=ray.intersectObjects(objRoot.children.filter(g=>g.visible),true)[0];
+ if(!hit){select(null);return;}
+ let n=hit.object;while(n.parent&&n.parent!==objRoot)n=n.parent;select(n.userData.id);
+});
+
+/* ---------- menus, buttons, keys ---------- */
+function closeMenus(){$$('details.menu[open]').forEach(d=>d.open=false);}
+$$('details.menu').forEach(d=>d.addEventListener('toggle',()=>{if(!d.open)return;$$('details.menu[open]').forEach(x=>{if(x!==d)x.open=false;});const r=d.querySelector('summary').getBoundingClientRect(),dd=d.querySelector('.dd');dd.style.top=r.bottom+'px';dd.style.left=Math.max(8,Math.min(r.left,innerWidth-260))+'px';}));
+document.addEventListener('click',e=>{if(!e.target.closest('details.menu'))closeMenus();});
+$('header').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tpl){closeMenus();newFrom(d.tpl);}
+ else if(d.add){closeMenus();addObj(d.add);}
+ else if(d.exp){closeMenus();expand(d.exp);}
+ else if(d.view){closeMenus();view(d.view);}
+ else if(d.file){closeMenus();fileAct(d.file);}
+ else if(d.mode)setMode(d.mode);
+ else if(b.id==='bNight'){closeMenus();setNight(!state.night);}
+ else if(b.id==='bRoofs'){closeMenus();toggleRoofs();}
+});
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
+$('#bSnap').onclick=()=>{state.snap=!state.snap;$('#bSnap').classList.toggle('on',state.snap);gizmoAxes();};
+$('#bHelp').onclick=help;
+$('#tOut').onclick=()=>{document.body.classList.toggle('show-out');document.body.classList.remove('show-props');};
+$('#tProps').onclick=()=>{document.body.classList.toggle('show-props');document.body.classList.remove('show-out');};
+function setMode(m){state.mode=m;$$('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));gizmoAxes();}
+addEventListener('keydown',e=>{
+ if(e.target.closest('input,textarea,select')||$('#ov').classList.contains('show')){if(e.key==='Escape')closeModal();return;}
+ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+ if(c&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
+ if(c&&k==='y'){e.preventDefault();redo();return;}
+ if(c&&k==='s'){e.preventDefault();fileAct('save');return;}
+ if(c)return;
+ if(e.shiftKey&&k==='a'){e.preventDefault();$('#mAdd').open=true;return;}
+ if(e.shiftKey&&k==='d'){e.preventDefault();dup(sel);return;}
+ if(e.altKey&&k==='h'){design.objects.forEach(o=>{if(o.hidden){o.hidden=false;groups[o.id].visible=true;}});commit();renderOutliner();updateStats();return;}
+ if(k==='g')setMode('translate');else if(k==='r')setMode('rotate');else if(k==='s')setMode('scale');
+ else if(k==='x'||k==='delete')del(sel);
+ else if(k==='h')toggleHide(sel);
+ else if(k==='t')toggleRoofs();
+ else if(k==='f'||e.code==='NumpadDecimal')focusSel();
+ else if(k==='7')view('top');else if(k==='1')view('tv');else if(k==='3')view('side');else if(k==='5'||k==='0')view('persp');
+ else if(k==='escape'){closeMenus();select(null);}
+});
+
+/* ---------- modals & files ---------- */
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
+function modal(html){$('#modal').innerHTML=html;$('#ov').classList.add('show');}
+function closeModal(){$('#ov').classList.remove('show');}
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.dataset.close!==undefined)closeModal();});
+const slots=()=>{try{return JSON.parse(localStorage.getItem('sd.saves')||'{}');}catch(e){return{};}};
+const putSlots=s=>{try{localStorage.setItem('sd.saves',JSON.stringify(s));return true;}catch(e){return false;}};
+function fileAct(k){
+ if(k==='save'){modal(`<h2>Save to this browser</h2><label class="f"><span>Design name</span><input type="text" id="svName" maxlength="60" value="${esc(design.name)}"></label><p class="note">Saved designs stay in this browser on this device. Use Export JSON to keep a copy elsewhere or move it to another device.</p><div class="mfoot"><button data-close>Cancel</button><button class="pri" id="svGo">Save</button></div>`);
+  const i=$('#svName');i.focus();i.select();const go=()=>{const n=i.value.trim()||design.name;const s=slots();s[n]=JSON.stringify(design);if(putSlots(s)){closeModal();toast('Saved “'+n+'”');}else toast('This browser blocked saving; use Export JSON');};$('#svGo').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go();};}
+ if(k==='open'){const s=slots(),names=Object.keys(s);modal(`<h2>Saved designs</h2>${names.length?names.map(n=>`<div class="slot"><span>${esc(n)}</span><button data-load="${esc(n)}">Open</button><button data-rm="${esc(n)}">Delete</button></div>`).join(''):'<p class="note">Nothing saved in this browser yet.</p>'}<div class="mfoot"><button data-close>Close</button></div>`);
+  $('#modal').onclick=e=>{const l=e.target.dataset.load,r=e.target.dataset.rm;if(l!==undefined){try{loadDesign(normalize(JSON.parse(slots()[l])));commit();closeModal();toast('Opened “'+l+'”');}catch(err){toast('Could not open that design');}}if(r!==undefined){const s=slots();delete s[r];putSlots(s);fileAct('open');}};}
+ if(k==='export'){const j=JSON.stringify(design,null,1);modal(`<h2>Export JSON</h2><textarea id="exTxt" readonly>${esc(j)}</textarea><div class="mfoot"><button data-close>Close</button>${window.top===window?'<button id="exDl">Download file</button>':''}<button class="pri" id="exCp">Copy</button></div>`);
+  $('#exCp').onclick=async()=>{try{await navigator.clipboard.writeText(j);toast('Copied design JSON');}catch(e){$('#exTxt').select();toast('Press Ctrl+C to copy');}};
+  if($('#exDl'))$('#exDl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=(design.name||'stadium').replace(/[^\w-]+/g,'-')+'.json';document.body.append(a);a.click();a.remove();toast('Download started (if your browser allows it here)');}catch(e){toast('Downloads are blocked here; use Copy');}};}
+ if(k==='import'){modal(`<h2>Import JSON</h2><p class="note">Paste an exported design, or choose a .json file.</p><textarea id="imTxt" placeholder='{"name": ...}'></textarea><div class="mfoot"><button data-close>Cancel</button><button id="imFile">Choose file</button><button class="pri" id="imGo">Load design</button></div>`);
+  $('#imFile').onclick=()=>$('#fileIn').click();$('#imGo').onclick=()=>importText($('#imTxt').value);}
+}
+function importText(txt){try{loadDesign(normalize(JSON.parse(txt)));commit();closeModal();toast('Design loaded');flyTo(...VIEWS.persp());}catch(e){toast('That isn’t a valid design file');}}
+$('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importText(r.result);r.readAsText(f);e.target.value='';});
+function help(){modal(`<h2>Shortcuts</h2><table>
+${[['Left or middle drag','Orbit'],['Right or Shift drag','Pan'],['Wheel','Zoom'],['Click','Select (empty space deselects)'],['G / R / S','Move, rotate, scale gizmo'],['Shift+A','Add menu'],['Shift+D','Duplicate'],['X or Delete','Delete'],['H / Alt+H','Hide selected, unhide all'],['F','Focus selection'],['T','Hide or show roofs'],['7 / 1 / 3 / 0','Top, broadcast, behind goal, perspective'],['Ctrl+Z / Ctrl+Shift+Z','Undo, redo'],['Ctrl+S','Save to this browser']].map(r=>`<tr><td><kbd>${r[0]}</kbd></td><td>${r[1]}</td></tr>`).join('')}</table>
+<h2 style="margin-top:16px">Real-world dimensions used</h2><p class="note">Pitch 105 × 68 m with goals 7.32 × 2.44 m, penalty area 16.5 × 40.32 m and centre circle 9.15 m, per the Laws of the Game. Seat rows 0.8 m deep and seats 0.5 m wide. Rakes run from about 25° in lower tiers to 35° in upper tiers, the usual upper limit for safety. Capacity counts one seat per 0.5 m of row, 1.8 places per seat-space on standing terraces, and takes off 6% for aisles and exits. Scaling a stand along its length changes its length; scaling its depth changes its rows.</p>
+<p class="note">Reference: <a href="https://publications.fifa.com/en/football-stadiums-guidelines/technical-guideline/stadium-guidelines/pitch-dimensions-and-surrounding-areas/">FIFA Stadium Guidelines: pitch and surrounding areas</a>, <a href="https://publications.fifa.com/en/football-stadiums-guidelines/technical-guideline/stadium-guidelines/seating-and-standing-areas/">seating and standing areas</a>.</p>
+<div class="mfoot"><button class="pri" data-close>Close</button></div>`);}
+
+/* ---------- boot ---------- */
+function resize(){const w=vp.clientWidth,h=vp.clientHeight;renderer.setSize(w,h);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}
+const ro=new ResizeObserver(resize);ro.observe(vp);resize();
+let saved=null;try{saved=localStorage.getItem('sd.current');}catch(e){}
+try{design=saved?normalize(JSON.parse(saved)):TPL.large();}catch(e){design=TPL.large();}
+setNight(false);loadDesign(design);commit();
+{const [p,t]=VIEWS.persp();camera.position.set(...p);orbit.target.set(...t);}
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{const dt=clock.getDelta();
+ if(tween){tween.t=Math.min(1,tween.t+dt/.7);const k=1-(1-tween.t)**3;camera.position.lerpVectors(tween.p0,tween.p1,k);orbit.target.lerpVectors(tween.q0,tween.q1,k);if(tween.t>=1)tween=null;}
+ orbit.update();renderer.render(scene,camera);});
+}
+</script>
+</body>
+</html>
